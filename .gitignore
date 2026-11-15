@@ -1,0 +1,33 @@
+# Python virtual environment
+venv/
+.venv/
+env/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# macOS system files
+.DS_Store
+._*
+
+# Temporary SQLite if used
+*.sqlite3
+*.db
+
+# Flask session / instance files
+instance/
+
+# IDE / Editor
+.vscode/
+.idea/
+
+# Logs
+*.log
+

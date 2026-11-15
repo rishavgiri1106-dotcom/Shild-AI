@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SHILD AI | Think Before You Trust</title>
+  <meta name="description" content="AI-powered scam-awareness and digital safety command center powered by Google Gemma 4.">
+  
+  <!-- Favicon / Shield Icon -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%233DE1E8'><path d='M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z'/></svg>">
+  
+  <!-- Main Stylesheet -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="app-container">
+    
+    <!-- ======================================================================
+         SIDEBAR NAVIGATION
+         ====================================================================== -->
+    <aside class="sidebar">
+      <!-- Brand & Tagline -->
+      <div class="brand-section">
+        <div class="brand-logo">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="M12 8v4"></path>
+            <path d="M12 16h.01"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>SHILD AI <span class="brand-badge">GEMMA 4</span></h1>
+          <p class="brand-tagline">Think Before You Trust.</p>
+        </div>
+      </div>
+
+      <!-- Navigation Links -->
+      <div class="nav-section">
+        <div class="nav-label">Command Center</div>
+        <ul class="nav-list">
+          <li>
+            <a class="nav-link active" data-view="overview">
+              <span class="nav-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="7" height="7"></rect>
+                  <rect x="14" y="3" width="7" height="7"></rect>
+                  <rect x="14" y="14" width="7" height="7"></rect>
+                  <rect x="3" y="14" width="7" height="7"></rect>
+                </svg>
+              </span>
+              <span>Overview</span>
+            </a>
+          </li>
+          <li>
+            <a class="nav-link" data-view="analyzer">
+              <span class="nav-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                </svg>
+              </span>
+              <span>AI Scam Analyzer</span>
+            </a>
+          </li>
+        </ul>
+
+        <div class="nav-label" style="margin-top: 24px;">Roadmap Capabilities</div>
+        <ul class="nav-list">
+          <li>
+            <a class="nav-link" data-view="language">
+              <span class="nav-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="2" y1="12" x2="22" y2="12"></line>
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                </svg>
+              </span>
+              <span>Language Intelligence</span>
+              <span class="nav-badge-next">Coming Next</span>
+            </a>
+          </li>
+          <li>
+            <a class="nav-link" data-view="reporter">
+              <span class="nav-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                  <polyline points="10 9 9 9 8 9"></polyline>
+                </svg>
+              </span>
+              <span>Smart Reporter</span>
+              <span class="nav-badge-next">Coming Next</span>
+            </a>
+          </li>
+          <li>
+            <a class="nav-link" data-view="simulation">
+              <span class="nav-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                  <line x1="8" y1="21" x2="16" y2="21"></line>
+                  <line x1="12" y1="17" x2="12" y2="21"></line>
+                </svg>
+              </span>
+              <span>Scam Simulation Lab</span>
+              <span class="nav-badge-next">Coming Next</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Live Sidebar Status Card -->
+      <div class="sidebar-footer">
+        <div class="system-status-card">
+          <div class="status-header">
+            <span class="status-title">Inference Engine</span>
+            <div class="status-indicator">
+              <span id="status-dot" class="status-dot pending"></span>
+              <span id="status-text">INITIALIZING</span>
+            </div>
+          </div>
+          <div id="status-model" class="status-model-name">{{ default_model }}</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ======================================================================
+         MAIN CONTENT WRAPPER
+         ====================================================================== -->
+    <div class="main-wrapper">
+      
+      <!-- Top Header -->
+      <header class="top-header">
+        <div class="header-breadcrumbs">
+          <span>SHILD AI</span>
+          <span>/</span>
+          <span id="breadcrumb-active" class="breadcrumb-active">Command Center Overview</span>
+        </div>
+        <div class="header-right">
+          <div class="hackathon-badge">
+            <span class="hackathon-badge-dot"></span>
+            <span>Google Gemma 4 Track</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Content Area -->
+      <main class="content-area">
+
+        <!-- ==================================================================
+             VIEW 1: OVERVIEW DASHBOARD
+             ================================================================== -->
+        <section id="view-overview" class="view-section active">
+          
+          <!-- Hero Section -->
+          <div class="overview-hero">
+            <div class="hero-glow-orb"></div>
+            <div class="hero-pill">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M12 8v4l3 3"></path>
+              </svg>
+              <span>Cyber-Defense Intelligence</span>
+            </div>
+            
+            <h1 class="hero-title">
+              Think Before <span class="highlight">You Trust.</span>
+            </h1>
+            
+            <p class="hero-desc">
+              SHILD AI is an AI-powered scam-awareness and digital safety platform designed to dismantle social engineering, smishing, and multilingual fraud before you take the bait. Powered by Google Gemma 4, SHILD transforms passive recipients into alert digital citizens through cognitive threat dissection.
+            </p>
+
+            <div class="hero-actions">
+              <button id="btn-hero-analyze" class="btn btn-primary">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                </svg>
+                <span>Analyze a Message</span>
+              </button>
+              <a href="#workflow-anchor" class="btn btn-secondary">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <polyline points="19 12 12 19 5 12"></polyline>
+                </svg>
+                <span>4-Stage Architecture</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- 4-Stage Workflow Section -->
+          <div id="workflow-anchor" class="section-title-wrap">
+            <div class="section-label">Core Pipeline</div>
+            <h2 class="section-title">The Four-Step Cognitive Defense Workflow</h2>
+            <p class="section-subtitle">Unlike ordinary spam filters that silently discard or guess, SHILD AI deconstructs threat anatomy across four sequential phases.</p>
+          </div>
+
+          <div class="workflow-grid">
+            <div class="workflow-card">
+              <div class="workflow-step-num">STAGE 01 // CORE</div>
+              <h3>1. DETECT</h3>
+              <p>Performs semantic anomaly inspection, identifying brand spoofing, urgent countdown pressure, and lookalike domains without executing untrusted payload links.</p>
+            </div>
+            <div class="workflow-card">
+              <div class="workflow-step-num">STAGE 02 // NLP</div>
+              <h3>2. TRANSLATE</h3>
+              <p>Decodes multi-lingual and non-native phishing vectors, revealing deceptive context, foreign regional idioms, and cross-border social engineering tactics.</p>
+            </div>
+            <div class="workflow-card">
+              <div class="workflow-step-num">STAGE 03 // PSYCH</div>
+              <h3>3. EXPLAIN</h3>
+              <p>Exposes the psychological levers behind the attack—artificial scarcity, fear of financial loss, authority intimidation, and deceptive pretexting.</p>
+            </div>
+            <div class="workflow-card">
+              <div class="workflow-step-num">STAGE 04 // DEFENSE</div>
+              <h3>4. REPORT</h3>
+              <p>Structures forensic evidentiary summaries and safe defensive action checklists ready to prepare reports for FTC, IC3, and telecommunications carriers.</p>
+            </div>
+          </div>
+
+          <!-- Interactive Test Samples Section -->
+          <div class="samples-container">
+            <div class="section-title-wrap">
+              <div class="section-label">Live Test Scenarios</div>
+              <h2 class="section-title">Real-World Threat Samples</h2>
+              <p class="section-subtitle">Test SHILD AI instantly with these reconstructed attack vectors across SMS, WhatsApp, and Email:</p>
+            </div>
+
+            <div class="samples-grid">
+              <!-- Sample 1: Banking SMS -->
+              <div class="sample-card">
+                <div>
+                  <div class="sample-header">
+                    <span class="sample-source-pill">SMS SMISHING</span>
+                    <span class="sample-threat-tag">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                      </svg>
+                      Urgency Spoof
+                    </span>
+                  </div>
+                  <h4 class="sample-title">Chase Debit Freeze Phishing</h4>
+                  <div class="sample-content">ALERT: Your Chase checking debit card has been temporarily suspended due to 2 unauthorized charges of $492.10. Verify your identity within 15 minutes to avoid permanent closure: https://chase-security-verify-auth7.com/id/98213</div>
+                </div>
+                <button class="sample-btn btn-load-sample" data-sample="sms">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M16 17l5-5-5-5M19.8 12H9M10 3H4v18h6"></path>
+                  </svg>
+                  <span>Load into Analyzer</span>
+                </button>
+              </div>
+
+              <!-- Sample 2: WhatsApp Multilingual -->
+              <div class="sample-card">
+                <div>
+                  <div class="sample-header">
+                    <span class="sample-source-pill">WHATSAPP SCAM</span>
+                    <span class="sample-threat-tag">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                      </svg>
+                      Crypto Task Bait
+                    </span>
+                  </div>
+                  <h4 class="sample-title">Multilingual Remote Job Bait (Spanish)</h4>
+                  <div class="sample-content">Hola amigo! Somos de Global Media Promotion. Tu perfil de WhatsApp fue preseleccionado para empleo remoto de medio tiempo. Solo debes dar 'like' a videos de YouTube y calificar tiendas. Pagamos $250-$600 diarios en USDT. Para activar tu cuenta de tareas, deposita $30 de garantía con nuestra tesorera en Telegram @global_task_maria.</div>
+                </div>
+                <button class="sample-btn btn-load-sample" data-sample="whatsapp">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M16 17l5-5-5-5M19.8 12H9M10 3H4v18h6"></path>
+                  </svg>
+                  <span>Load into Analyzer</span>
+                </button>
+              </div>
+
+              <!-- Sample 3: Email BEC -->
+              <div class="sample-card">
+                <div>
+                  <div class="sample-header">
+                    <span class="sample-source-pill">EMAIL BEC</span>
+                    <span class="sample-threat-tag">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                      </svg>
+                      Executive Spoof
+                    </span>
+                  </div>
+                  <h4 class="sample-title">Emergency CEO Gift Card Fraud</h4>
+                  <div class="sample-content">Subject: URGENT REQUEST - STRICTLY CONFIDENTIAL
+
+I am currently in an urgent off-site board negotiation and cannot answer voice calls. I need you to purchase 5 Apple gift cards ($500 each) for an emergency client closing gift right now. Please scratch the back, take clear photos of the codes, and reply directly to this email. Treat this with maximum confidentiality and speed.</div>
+                </div>
+                <button class="sample-btn btn-load-sample" data-sample="email">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M16 17l5-5-5-5M19.8 12H9M10 3H4v18h6"></path>
+                  </svg>
+                  <span>Load into Analyzer</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Differentiation Section -->
+          <div class="differentiation-section">
+            <div class="section-title-wrap">
+              <div class="section-label">Paradigm Shift</div>
+              <h2 class="section-title">What Makes SHILD AI Different</h2>
+              <p class="section-subtitle">Comparing legacy passive spam filters with SHILD AI's cognitive defense model.</p>
+            </div>
+
+            <div class="diff-grid">
+              <div class="diff-column legacy">
+                <div class="diff-header">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="15" y1="9" x2="9" y2="15"></line>
+                    <line x1="9" y1="9" x2="15" y2="15"></line>
+                  </svg>
+                  <span>Traditional Spam Filters</span>
+                </div>
+                <ul class="diff-list">
+                  <li class="diff-item">
+                    <span class="diff-icon" style="color: #f87171;">✕</span>
+                    <span><strong>Silent Quarantine:</strong> Blocks messages without educating the recipient on how to recognize the underlying manipulation tactics.</span>
+                  </li>
+                  <li class="diff-item">
+                    <span class="diff-icon" style="color: #f87171;">✕</span>
+                    <span><strong>Language Blindspots:</strong> Struggles with multilingual phrasing, regional dialect slang, and translation-based social engineering.</span>
+                  </li>
+                  <li class="diff-item">
+                    <span class="diff-icon" style="color: #f87171;">✕</span>
+                    <span><strong>No Psychological Analysis:</strong> Incapable of explaining coercive tactics such as false urgency, pretexts, or authority intimidation.</span>
+                  </li>
+                  <li class="diff-item">
+                    <span class="diff-icon" style="color: #f87171;">✕</span>
+                    <span><strong>Passive Defense:</strong> Leaves users uninformed when targeted across alternative channels like WhatsApp or SMS.</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div class="diff-column shild">
+                <div class="diff-header">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    <path d="M9 12l2 2 4-4"></path>
+                  </svg>
+                  <span>SHILD AI Cognitive Defense</span>
+                </div>
+                <ul class="diff-list">
+                  <li class="diff-item">
+                    <span class="diff-icon" style="color: var(--cyan);">✓</span>
+                    <span><strong>User Empowerment:</strong> Delivers detailed reasoning and red-flag explanations so citizens learn to recognize threats independently.</span>
+                  </li>
+                  <li class="diff-item">
+                    <span class="diff-icon" style="color: var(--cyan);">✓</span>
+                    <span><strong>Gemma 4 Multilingual Intelligence:</strong> Translates foreign phishing lures and contextualizes cultural attack vectors.</span>
+                  </li>
+                  <li class="diff-item">
+                    <span class="diff-icon" style="color: var(--cyan);">✓</span>
+                    <span><strong>Psychological Deconstruction:</strong> Explains artificial scarcity, impersonation mechanics, and emotional manipulation triggers.</span>
+                  </li>
+                  <li class="diff-item">
+                    <span class="diff-icon" style="color: var(--cyan);">✓</span>
+                    <span><strong>Zero Link Traversal:</strong> Analyzes text and URLs safely without fetching remote servers or triggering web exploits.</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+        </section>
+
+        <!-- ==================================================================
+             VIEW 2: AI SCAM ANALYZER (WORKING PHASE 1)
+             ================================================================== -->
+        <section id="view-analyzer" class="view-section">
+          
+          <div class="section-title-wrap" style="margin-bottom: 24px;">
+            <div class="section-label">Forensic Threat Console</div>
+            <h2 class="section-title">AI Scam Analyzer</h2>
+            <p class="section-subtitle">Paste suspicious text from SMS, WhatsApp, or Email to receive an instantaneous, structured threat evaluation powered by Google Gemma 4.</p>
+          </div>
+
+          <div class="analyzer-layout">
+            
+            <!-- Left Console: Input Form -->
+            <div class="analyzer-input-card">
+              <div class="card-header-bar">
+                <div class="card-title-group">
+                  <h2>Inspect Suspicious Message</h2>
+                  <p>Select origin channel and enter full message payload</p>
+                </div>
+              </div>
+
+              <!-- Channel Selector -->
+              <div class="source-selector-wrap">
+                <span class="source-label">Source Communication Channel</span>
+                <div class="source-pills">
+                  <button type="button" class="source-pill-btn active" data-source="SMS">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                    SMS
+                  </button>
+                  <button type="button" class="source-pill-btn" data-source="WhatsApp">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+                    </svg>
+                    WhatsApp
+                  </button>
+                  <button type="button" class="source-pill-btn" data-source="Email">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                      <polyline points="22,6 12,13 2,6"></polyline>
+                    </svg>
+                    Email
+                  </button>
+                  <button type="button" class="source-pill-btn" data-source="Other">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="12" y1="16" x2="12" y2="12"></line>
+                      <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                    </svg>
+                    Other
+                  </button>
+                </div>
+              </div>
+
+              <!-- Message Input Console -->
+              <div class="input-console-wrap">
+                <textarea 
+                  id="threat-message-input" 
+                  class="threat-textarea" 
+                  placeholder="Paste your SMS message here."
+                  maxlength="10000"
+                  spellcheck="false"
+                ></textarea>
+                <div class="console-actions-bar">
+                  <span id="char-count" class="console-char-count">0 / 10,000 chars</span>
+                  <div class="console-quick-tools">
+                    <button type="button" id="btn-paste-sample" class="text-btn">Load Sample Message</button>
+                    <span>•</span>
+                    <button type="button" id="btn-clear-text" class="text-btn">Clear</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Action Button -->
+              <button type="button" id="btn-run-analysis" class="btn-analyze">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                </svg>
+                <span>Analyze with Gemma 4</span>
+              </button>
+
+              <!-- Safety & Privacy Disclaimer -->
+              <div class="disclaimer-banner">
+                <svg class="disclaimer-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+                <div>
+                  <strong>Security & Privacy Guardrail:</strong> AI analysis evaluates message content indicators; Low Risk does not certify sender authenticity. Always verify unexpected financial alerts via your official banking app or card-back telephone number.
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Console: Output & Analysis -->
+            <div class="analyzer-output-card">
+              
+              <!-- State 1: Empty Initial State -->
+              <div id="output-empty-state" class="output-empty-state">
+                <div class="empty-state-shield">
+                  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                  </svg>
+                </div>
+                <h3 class="empty-state-title">Awaiting Message Payload</h3>
+                <p class="empty-state-desc">Input a message on the left console or choose a test scenario to trigger real-time forensic threat decomposition with Gemma 4.</p>
+              </div>
+
+              <!-- State 2: Active Loading State -->
+              <div id="output-loading-state" class="output-loading-state">
+                <div class="radar-spinner"></div>
+                <div class="loading-text-main">Performing Cognitive Threat Forensics</div>
+                <div id="loading-text-sub" class="loading-text-sub">Connecting to hosted Gemma 4...</div>
+              </div>
+
+              <!-- State 3: Error State -->
+              <div id="output-error-state" class="output-error-state">
+                <div class="error-title">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                  </svg>
+                  <span id="error-title">Inference Halted</span>
+                </div>
+                <div id="error-message" class="error-message">An issue occurred while processing the message.</div>
+                <span id="error-code" class="error-code-badge">ERROR</span>
+                <div id="error-details" class="error-details"></div>
+                <div id="error-recovery" class="error-recovery-action" style="margin-top: 14px;">
+                  <button type="button" id="btn-retry-analysis" class="btn-retry">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M23 4v6h-6"></path>
+                      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                    </svg>
+                    <span>Retry Analysis</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- State 4: Verified Structured Results -->
+              <div id="output-results" class="output-results">
+                
+                <!-- Stale Result Invalidation Banner -->
+                <div id="stale-result-notice" class="stale-result-notice" style="display: none;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                  </svg>
+                  <div style="flex: 1;">
+                    <strong style="display: block; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em;">Stale Analysis</strong>
+                    <span id="stale-notice-text">Message or channel modified since this analysis was generated. Click "Analyze with Gemma 4" to re-evaluate.</span>
+                  </div>
+                </div>
+
+                <!-- Risk Banner -->
+                <div id="risk-banner" class="risk-banner risk-high">
+                  <div class="risk-meta-group">
+                    <div id="risk-icon-wrap" class="risk-icon-wrap">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                        <line x1="12" y1="9" x2="12" y2="13"></line>
+                        <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                      </svg>
+                    </div>
+                    <div class="risk-label-group">
+                      <h3 id="risk-title">HIGH RISK DETECTED</h3>
+                      <p id="risk-desc">Dangerous social engineering and phishing patterns confirmed.</p>
+                    </div>
+                  </div>
+                  <span id="risk-badge" class="risk-badge">CRITICAL THREAT</span>
+                </div>
+
+                <!-- Executive Summary -->
+                <div class="result-section">
+                  <div class="result-section-title">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    </svg>
+                    <span>Threat Executive Summary</span>
+                  </div>
+                  <div id="result-summary" class="result-summary-text">Evaluating message contents...</div>
+                </div>
+
+                <!-- Detected Red Flags -->
+                <div class="result-section">
+                  <div class="result-section-title">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="12" y1="8" x2="12" y2="12"></line>
+                    </svg>
+                    <span>Suspicious Phrases & Red Flags</span>
+                  </div>
+                  <ul id="red-flags-list" class="red-flags-list"></ul>
+                </div>
+
+                <!-- Manipulation Tactics -->
+                <div class="result-section">
+                  <div class="result-section-title">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                    </svg>
+                    <span>Psychological Manipulation Tactics</span>
+                  </div>
+                  <div id="tactics-container" class="tactics-container"></div>
+                </div>
+
+                <!-- Recommended Actions Checklist -->
+                <div class="result-section">
+                  <div class="result-section-title">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                      <polyline points="9 12 11 14 15 10"></polyline>
+                    </svg>
+                    <span>Recommended Defensive Actions</span>
+                  </div>
+                  <ul id="recommendations-list" class="recommendations-list"></ul>
+                </div>
+
+                <!-- Provenance Metadata Footer -->
+                <div class="provenance-footer">
+                  <div class="provenance-model">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                    <span id="provenance-model">{{ default_model }}</span>
+                  </div>
+                  <div id="provenance-channel">Channel: SMS</div>
+                  <div id="provenance-timestamp">--:--:--</div>
+                </div>
+
+              </div>
+
+            </div>
+
+          </div>
+
+        </section>
+
+        <!-- ==================================================================
+             VIEW 3: LANGUAGE INTELLIGENCE (COMING NEXT)
+             ================================================================== -->
+        <section id="view-language" class="view-section">
+          <div class="coming-soon-card">
+            <div class="coming-soon-icon-wrap">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="2" y1="12" x2="22" y2="12"></line>
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+              </svg>
+            </div>
+            <span class="coming-soon-badge">Phase 2 Roadmap</span>
+            <h2 class="coming-soon-title">Language Intelligence & Dialect Decoding</h2>
+            <p class="coming-soon-desc">
+              Cross-border cybercriminals frequently exploit language barriers by targeting immigrants and travelers with dialect-specific bait. Powered by Gemma 4's vast multilingual corpus, this module will deconstruct localized conversational manipulation across 100+ languages.
+            </p>
+            <div class="coming-soon-features-list">
+              <div class="coming-feature-item">
+                <span style="color: var(--cyan);">●</span>
+                <span>Dialect & Slang Threat Mapping</span>
+              </div>
+              <div class="coming-feature-item">
+                <span style="color: var(--cyan);">●</span>
+                <span>Cross-Lingual Urgency Normalization</span>
+              </div>
+              <div class="coming-feature-item">
+                <span style="color: var(--cyan);">●</span>
+                <span>Cultural Scam Vector Recognition</span>
+              </div>
+              <div class="coming-feature-item">
+                <span style="color: var(--cyan);">●</span>
+                <span>Dual-Text Side-by-Side Deconstruction</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================================
+             VIEW 4: SMART REPORTER (COMING NEXT)
+             ================================================================== -->
+        <section id="view-reporter" class="view-section">
+          <div class="coming-soon-card">
+            <div class="coming-soon-icon-wrap">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+            </div>
+            <span class="coming-soon-badge">Phase 2 Roadmap</span>
+            <h2 class="coming-soon-title">Smart Incident Reporting Assistant</h2>
+            <p class="coming-soon-desc">
+              Victims often don't know where or how to report cyber attacks. Smart Reporter transforms forensic output into standardized incident dossiers formatted specifically for official authorities (FTC, FBI IC3, Anti-Phishing Working Group, and cellular carriers).
+            </p>
+            <div class="coming-soon-features-list">
+              <div class="coming-feature-item">
+                <span style="color: var(--violet);">●</span>
+                <span>FTC & IC3 Evidence Formatting</span>
+              </div>
+              <div class="coming-feature-item">
+                <span style="color: var(--violet);">●</span>
+                <span>Standardized 7726 SMS Carrier Dossiers</span>
+              </div>
+              <div class="coming-feature-item">
+                <span style="color: var(--violet);">●</span>
+                <span>Sanitized Redacted PDF Export</span>
+              </div>
+              <div class="coming-feature-item">
+                <span style="color: var(--violet);">●</span>
+                <span>Institutional Notification Drafts</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================================
+             VIEW 5: SCAM SIMULATION LAB (COMING NEXT)
+             ================================================================== -->
+        <section id="view-simulation" class="view-section">
+          <div class="coming-soon-card">
+            <div class="coming-soon-icon-wrap">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                <line x1="8" y1="21" x2="16" y2="21"></line>
+                <line x1="12" y1="17" x2="12" y2="21"></line>
+              </svg>
+            </div>
+            <span class="coming-soon-badge">Phase 3 Roadmap</span>
+            <h2 class="coming-soon-title">Interactive Scam Simulation Lab</h2>
+            <p class="coming-soon-desc">
+              Practice digital self-defense in a zero-risk sandbox. Experience synthetic social engineering attempts generated by Gemma 4, test your detection instincts against simulated conversational attacks, and build personal cyber resilience before real adversaries reach your inbox.
+            </p>
+            <div class="coming-soon-features-list">
+              <div class="coming-feature-item">
+                <span style="color: var(--cyan);">●</span>
+                <span>Dynamic Phishing Scenarios</span>
+              </div>
+              <div class="coming-feature-item">
+                <span style="color: var(--cyan);">●</span>
+                <span>Multi-Turn Smishing Simulations</span>
+              </div>
+              <div class="coming-feature-item">
+                <span style="color: var(--cyan);">●</span>
+                <span>Real-Time Cognitive Feedback</span>
+              </div>
+              <div class="coming-feature-item">
+                <span style="color: var(--cyan);">●</span>
+                <span>Personal Scam Resilience Scoring</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Main Application Script -->
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
