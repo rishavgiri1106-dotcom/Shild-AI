@@ -19,6 +19,18 @@ from flask import Flask, render_template, request, jsonify
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field, ValidationError
 
+# Language Intelligence schemas & service (Stage 2A-3)
+from language_intel_schemas import (
+    LanguageIntelRequest,
+    LanguageIntelResponse,
+    ProcessingStatus,
+    DetectedLanguage,
+    LanguageConfidence,
+    SupportedChannel,
+    SafeErrorInfo
+)
+from language_intel_service import run_language_intelligence
+
 # Filter non-critical deprecation and LibreSSL warnings on legacy system pythons
 warnings.filterwarnings("ignore", category=FutureWarning, module="google.auth")
 warnings.filterwarnings("ignore", category=FutureWarning, module="google.oauth2")
@@ -299,19 +311,17 @@ def analyze_message():
         from google.genai import types
         from google.genai.errors import ServerError, APIError
 
-        # Configure native SDK retry options for transient 5xx / 429 errors
+        # Configure native SDK client with single attempt (no hidden nested SDK retries)
+        # Retries are bounded and managed explicitly by the application loop below
         retry_opts = types.HttpRetryOptions(
-            attempts=4,
-            initial_delay=1.5,
-            exp_base=2.0,
-            http_status_codes=[408, 429, 500, 502, 503, 504]
+            attempts=1
         )
 
-        # Configure client with 60,000 ms (60 seconds) timeout and retry options
+        # Configure client with 50,000 ms (50 seconds) timeout per attempt
         client = genai.Client(
             api_key=api_key,
             http_options=types.HttpOptions(
-                timeout=60000,
+                timeout=50000,
                 retry_options=retry_opts
             )
         )
@@ -343,9 +353,12 @@ def analyze_message():
             "}"
         )
 
-        # Additional application-level retry guard for transient Google 500 / network errors
-        MAX_RETRIES = 4
-        INITIAL_BACKOFF = 2.0  # seconds
+        # Bounded application-level retry loop with strict wall-clock time budget
+        MAX_RETRIES = 3
+        INITIAL_BACKOFF = 1.5  # seconds
+        TIME_BUDGET = 60.0  # seconds (safely below client 75s timeout)
+        INSUFFICIENT_BUDGET_THRESHOLD = 45.0  # seconds
+        start_monotonic = time.monotonic()
         response = None
         last_error = None
 
@@ -365,17 +378,32 @@ def analyze_message():
                     break
                 else:
                     logger.warning(f"Attempt {attempt}: Empty text response received, retrying...")
+                    if attempt < MAX_RETRIES:
+                        elapsed = time.monotonic() - start_monotonic
+                        backoff = INITIAL_BACKOFF * (2 ** (attempt - 1))
+                        if elapsed + backoff >= TIME_BUDGET or elapsed >= INSUFFICIENT_BUDGET_THRESHOLD:
+                            logger.warning(
+                                f"Aborting retries: wall-clock budget reached ({elapsed:.1f}s elapsed, budget {TIME_BUDGET}s)."
+                            )
+                            break
+                        time.sleep(backoff)
             except Exception as attempt_err:
                 last_error = attempt_err
                 err_msg = str(attempt_err)
                 is_transient = (
                     isinstance(attempt_err, ServerError)
                     or any(code in err_msg.lower() for code in [
-                        "500", "502", "503", "504", "internal", "timed out", "timeout", "handshake", "connection"
+                        "429", "500", "502", "503", "504", "internal", "timed out", "timeout", "handshake", "connection"
                     ])
                 )
+                elapsed = time.monotonic() - start_monotonic
                 if is_transient and attempt < MAX_RETRIES:
                     backoff = INITIAL_BACKOFF * (2 ** (attempt - 1))
+                    if elapsed + backoff >= TIME_BUDGET or elapsed >= INSUFFICIENT_BUDGET_THRESHOLD:
+                        logger.warning(
+                            f"Aborting retries on attempt {attempt}: wall-clock budget reached ({elapsed:.1f}s elapsed, budget {TIME_BUDGET}s)."
+                        )
+                        raise attempt_err
                     logger.warning(f"Attempt {attempt} encountered transient upstream error ({err_msg}). Retrying in {backoff:.1f}s...")
                     time.sleep(backoff)
                 else:
@@ -518,6 +546,84 @@ def analyze_message():
                 "message": f"Gemma 4 processing error: {err_msg}",
                 "details": err_msg
             }), 500
+
+
+@app.route("/api/language-intel", methods=["POST"])
+def language_intelligence():
+    """
+    Dedicated endpoint for Language Intelligence & translation (Stage 2A-3).
+    Validates input using LanguageIntelRequest and returns structured LanguageIntelResponse.
+
+    Stage 2A-3 Implementation:
+    Executes live Gemma 4 inference for language detection, faithful English translation,
+    conservative entity preservation validation, and suspicious phrase explanations.
+    """
+    # 1. Parse and validate JSON body
+    data = request.get_json(silent=True)
+    if not data or not isinstance(data, dict):
+        return jsonify({
+            "error": "Invalid Request",
+            "code": "INVALID_JSON",
+            "message": "Request body must be a valid JSON object."
+        }), 400
+
+    # 2. Validate against LanguageIntelRequest schema
+    try:
+        req = LanguageIntelRequest.model_validate(data)
+    except ValidationError as val_err:
+        first_error = val_err.errors()[0]
+        field_name = first_error.get("loc", ["request"])[-1]
+        msg = first_error.get("msg", "Invalid input.")
+        # Map specific validation errors to clean, informative codes
+        if "maximum allowed length" in msg.lower():
+            err_code = "PAYLOAD_TOO_LARGE"
+        elif "message" in str(field_name).lower() or "empty" in msg.lower() or "whitespace" in msg.lower():
+            err_code = "EMPTY_MESSAGE"
+        elif "channel" in str(field_name).lower():
+            err_code = "INVALID_CHANNEL"
+        else:
+            err_code = "VALIDATION_ERROR"
+
+        return jsonify({
+            "error": "Validation Error",
+            "code": err_code,
+            "message": msg
+        }), 400
+    except Exception as e:
+        return jsonify({
+            "error": "Invalid Request",
+            "code": "INVALID_REQUEST",
+            "message": "Could not validate request payload."
+        }), 400
+
+    # 3. Log operational metadata only (Never log message text)
+    logger.info(f"Language intel requested | Channel: {req.channel.value} | Length: {len(req.message)} chars")
+
+    # 4. Execute Language Intelligence via Gemma 4 service (Stage 2A-3)
+    try:
+        api_key = get_gemini_api_key()
+        response_data, http_status = run_language_intelligence(
+            message=req.message,
+            channel=req.channel,
+            api_key=api_key,
+            model_id=GEMMA_MODEL_ID
+        )
+        return jsonify(response_data.model_dump()), http_status
+
+    except Exception as e:
+        err_type = type(e).__name__
+        logger.error(f"Unexpected top-level error in /api/language-intel ({err_type})")
+        # Defensive fallback: Never expose internal stack traces or secrets
+        fallback_resp = LanguageIntelResponse(
+            status=ProcessingStatus.ERROR,
+            channel=req.channel,
+            original_message=req.message,
+            error=SafeErrorInfo(
+                code="INTERNAL_ERROR",
+                message="An unexpected error occurred while processing the language intelligence request."
+            )
+        )
+        return jsonify(fallback_resp.model_dump()), 500
 
 
 if __name__ == "__main__":

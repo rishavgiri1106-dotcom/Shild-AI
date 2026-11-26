@@ -75,7 +75,7 @@
                 </svg>
               </span>
               <span>Language Intelligence</span>
-              <span class="nav-badge-next">Coming Next</span>
+              <span class="brand-badge nav-badge-phase2">PHASE 2</span>
             </a>
           </li>
           <li>
@@ -523,7 +523,7 @@ I am currently in an urgent off-site board negotiation and cannot answer voice c
                     <line x1="12" y1="17" x2="12.01" y2="17"></line>
                   </svg>
                   <div style="flex: 1;">
-                    <strong style="display: block; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em;">Stale Analysis</strong>
+                    <strong style="display: block; font-size: 1.05rem; text-transform: uppercase; letter-spacing: 0.04em;">Stale Analysis</strong>
                     <span id="stale-notice-text">Message or channel modified since this analysis was generated. Click "Analyze with Gemma 4" to re-evaluate.</span>
                   </div>
                 </div>
@@ -592,6 +592,264 @@ I am currently in an urgent off-site board negotiation and cannot answer voice c
                   <ul id="recommendations-list" class="recommendations-list"></ul>
                 </div>
 
+                <!-- ==================================================================
+                     LANGUAGE INTELLIGENCE SECTION (PHASE 2)
+                     ================================================================== -->
+                <div id="lang-intel-section" class="lang-intel-section" style="display: none;">
+                  <!-- Section Header -->
+                  <div class="lang-intel-header">
+                    <div class="lang-intel-header-left">
+                      <div class="lang-intel-icon-wrap">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <circle cx="12" cy="12" r="10"></circle>
+                          <line x1="2" y1="12" x2="22" y2="12"></line>
+                          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                        </svg>
+                      </div>
+                      <div>
+                        <h4 class="lang-intel-title">Multilingual Language Intelligence</h4>
+                        <span class="lang-intel-subtitle">Gemma 4 Dialect Deconstruction &amp; Faithful Translation</span>
+                      </div>
+                    </div>
+                    <div class="lang-intel-header-right">
+                      <span id="lang-badge-status" class="lang-pill-status status-idle">Ready</span>
+                    </div>
+                  </div>
+
+                  <!-- Sub-State A: Loading State -->
+                  <div id="lang-intel-loading" class="lang-intel-loading" style="display: none;">
+                    <div class="lang-loading-spinner-wrap">
+                      <div class="lang-radar-pulse"></div>
+                    </div>
+                    <div class="lang-loading-content">
+                      <div class="lang-loading-title">Deconstructing Multilingual Payload</div>
+                      <div class="lang-loading-desc">Inference in progress on hosted Gemma 4 (typically 20–45s latency)...</div>
+                      <div class="lang-loading-steps">
+                        <div class="lang-step active" id="lang-step-detect">
+                          <span class="lang-step-dot"></span>
+                          <span class="lang-step-label">Linguistic Detection &amp; Dialect Origin</span>
+                        </div>
+                        <div class="lang-step" id="lang-step-translate">
+                          <span class="lang-step-dot"></span>
+                          <span class="lang-step-label">Faithful English Translation</span>
+                        </div>
+                        <div class="lang-step" id="lang-step-validate">
+                          <span class="lang-step-dot"></span>
+                          <span class="lang-step-label">Sensitive Entity Preservation Check</span>
+                        </div>
+                        <div class="lang-step" id="lang-step-phrases">
+                          <span class="lang-step-dot"></span>
+                          <span class="lang-step-label">Dialect Threat Phrase Extraction</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Sub-State B: Error / Recovery State -->
+                  <div id="lang-intel-error" class="lang-intel-error" style="display: none;">
+                    <div class="lang-error-header">
+                      <div class="lang-error-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <circle cx="12" cy="12" r="10"></circle>
+                          <line x1="12" y1="8" x2="12" y2="12"></line>
+                          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                        </svg>
+                      </div>
+                      <div class="lang-error-meta">
+                        <span id="lang-error-title" class="lang-error-title">Language Intelligence Unavailable</span>
+                        <span id="lang-error-code" class="lang-error-code">SERVICE_UNAVAILABLE</span>
+                      </div>
+                    </div>
+                    <p id="lang-error-message" class="lang-error-message">The language intelligence service encountered an error while processing the message.</p>
+                    <div id="lang-error-details" class="lang-error-details" style="display: none;"></div>
+                    <div class="lang-error-actions">
+                      <button type="button" id="btn-retry-lang-intel" class="btn-retry">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M23 4v6h-6"></path>
+                          <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                        </svg>
+                        <span>Retry Language Analysis</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Sub-State C: Active Content State -->
+                  <div id="lang-intel-content" class="lang-intel-content" style="display: none;">
+                    <!-- Meta Identification Bar -->
+                    <div class="lang-meta-bar">
+                      <div class="lang-meta-item">
+                        <span class="lang-meta-label">Detected Language</span>
+                        <div class="lang-meta-val-group">
+                          <span id="lang-detected-name" class="lang-val-highlight">--</span>
+                          <code id="lang-detected-code" class="lang-code-tag">--</code>
+                        </div>
+                      </div>
+                      <div class="lang-meta-item">
+                        <span class="lang-meta-label">Detection Confidence</span>
+                        <div>
+                          <span id="lang-confidence-pill" class="lang-confidence-pill confidence-neutral">--</span>
+                        </div>
+                      </div>
+                      <div class="lang-meta-item">
+                        <span class="lang-meta-label">Entity Integrity Check</span>
+                        <div>
+                          <span id="lang-entity-status-pill" class="lang-entity-pill entity-neutral">--</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Analysis Discrepancy Notice (Displayed when Phase 1 and Phase 2 findings warrant contextual review) -->
+                    <div id="lang-discrepancy-notice" class="lang-discrepancy-notice" style="display: none;">
+                      <div class="lang-discrepancy-header">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;">
+                          <circle cx="12" cy="12" r="10"></circle>
+                          <line x1="12" y1="8" x2="12" y2="12"></line>
+                          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                        </svg>
+                        <div>
+                          <strong class="lang-discrepancy-title">Analysis Context Notice</strong>
+                          <p class="lang-discrepancy-desc">Analysis discrepancy detected. Language analysis identified potentially coercive or threatening phrases that may not be fully reflected in the primary risk assessment. Review the original message and evidence.</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Entity Preservation Alert (Displayed when all_preserved === false) -->
+                    <div id="lang-entity-alert" class="lang-entity-alert" style="display: none;">
+                      <div class="lang-entity-alert-header">
+                        <div class="lang-entity-alert-icon">
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                            <line x1="12" y1="9" x2="12" y2="13"></line>
+                            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                          </svg>
+                        </div>
+                        <div>
+                          <h5 class="lang-entity-alert-title">Critical Entity Integrity Mismatch Detected</h5>
+                          <p class="lang-entity-alert-desc">
+                            One or more sensitive entities (URLs, phone numbers, monetary sums, or OTP codes) from the original message were altered, dropped, or corrupted in the AI translation. Always rely on the raw original evidence below for forensic investigation.
+                          </p>
+                        </div>
+                      </div>
+                      <div id="lang-entity-mismatches-list" class="lang-entity-mismatches-list"></div>
+                    </div>
+
+                    <!-- Dual-Text Comparison Grid -->
+                    <div id="lang-comparison-grid" class="lang-comparison-grid">
+                      <!-- Left: Original Message Evidence -->
+                      <div id="lang-original-card" class="lang-card lang-card-original">
+                        <div class="lang-card-header">
+                          <div class="lang-card-title-group">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect>
+                              <line x1="7" y1="2" x2="7" y2="22"></line>
+                              <line x1="17" y1="2" x2="17" y2="22"></line>
+                              <line x1="2" y1="12" x2="22" y2="12"></line>
+                              <line x1="2" y1="7" x2="7" y2="7"></line>
+                              <line x1="2" y1="17" x2="7" y2="17"></line>
+                              <line x1="17" y1="17" x2="22" y2="17"></line>
+                              <line x1="17" y1="7" x2="22" y2="7"></line>
+                            </svg>
+                            <span id="lang-original-card-title" class="lang-card-title">Original Message Evidence</span>
+                          </div>
+                          <span id="lang-original-channel" class="lang-channel-badge">RAW EVIDENCE</span>
+                        </div>
+                        <div class="lang-card-body">
+                          <div id="lang-original-text" class="lang-message-box lang-message-original"></div>
+                        </div>
+                        <div class="lang-card-footer">
+                          <span class="lang-immutable-notice">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                            </svg>
+                            Immutable Raw Input &bull; Zero rewriting &bull; Links non-executable
+                          </span>
+                        </div>
+                      </div>
+
+                      <!-- Right: Faithful English Translation -->
+                      <div id="lang-translated-card" class="lang-card lang-card-translated">
+                        <div class="lang-card-header">
+                          <div class="lang-card-title-group">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <path d="M5 8l6 6"></path>
+                              <path d="M4 14l6-6 2-3"></path>
+                              <path d="M2 5h12"></path>
+                              <path d="M7 2h1"></path>
+                              <path d="M22 22l-5-10-5 10"></path>
+                              <path d="M14 18h6"></path>
+                            </svg>
+                            <span class="lang-card-title">Faithful English Translation</span>
+                          </div>
+                          <span id="lang-translation-type-badge" class="lang-channel-badge">ENGLISH</span>
+                        </div>
+
+                        <!-- Banner for Native English, Uncertain, or Unsupported states -->
+                        <div id="lang-translation-banner" class="lang-translation-banner" style="display: none;"></div>
+
+                        <div class="lang-card-body">
+                          <div id="lang-translated-text" class="lang-message-box lang-message-translated"></div>
+                        </div>
+                        <div class="lang-card-footer">
+                          <span class="lang-immutable-notice">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                            </svg>
+                            Gemma 4 Forensic Translation &bull; Preserves psychological intent
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Suspicious Phrases / Threat Phrasing -->
+                    <div id="lang-phrases-card" class="lang-phrases-card">
+                      <div class="lang-phrases-header">
+                        <div class="lang-phrases-title-group">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="12" y1="8" x2="12" y2="12"></line>
+                            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                          </svg>
+                          <span class="lang-phrases-title">Cross-Lingual Threat Phrasing &amp; Dialect Deconstruction</span>
+                        </div>
+                        <span id="lang-phrases-count" class="lang-phrases-count">0 Detected</span>
+                      </div>
+                      <div id="lang-phrases-list" class="lang-phrases-list"></div>
+                      <div id="lang-phrases-empty" class="lang-phrases-empty" style="display: none;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <circle cx="12" cy="12" r="10"></circle>
+                          <line x1="12" y1="16" x2="12" y2="12"></line>
+                          <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                        </svg>
+                        <span>No dialect-specific suspicious phrases were identified by this feature. Standard threat vigilance is still advised.</span>
+                      </div>
+                    </div>
+
+                    <!-- Forensic Linguistic Notices / Warnings -->
+                    <div id="lang-warnings-container" class="lang-warnings-container" style="display: none;">
+                      <div class="lang-warnings-title">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                          <line x1="12" y1="9" x2="12" y2="13"></line>
+                          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                        </svg>
+                        <span>Linguistic Forensic Notices</span>
+                      </div>
+                      <ul id="lang-warnings-list" class="lang-warnings-list"></ul>
+                    </div>
+
+                    <!-- Non-Definitive / Disclaimer Note -->
+                    <div class="lang-disclaimer-note">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                      </svg>
+                      <span>Linguistic intelligence &amp; translations are generated via Gemma 4 (gemma-4-26b-a4b-it). In ambiguous or high-stakes forensic investigations, always inspect raw original message evidence. External links in text are rendered non-executable to prevent accidental access.</span>
+                    </div>
+                  </div>
+                </div>
+
                 <!-- Provenance Metadata Footer -->
                 <div class="provenance-footer">
                   <div class="provenance-model">
@@ -613,39 +871,94 @@ I am currently in an urgent off-site board negotiation and cannot answer voice c
         </section>
 
         <!-- ==================================================================
-             VIEW 3: LANGUAGE INTELLIGENCE (COMING NEXT)
+             VIEW 3: LANGUAGE INTELLIGENCE (PHASE 2 CAPABILITY HUB)
              ================================================================== -->
         <section id="view-language" class="view-section">
-          <div class="coming-soon-card">
-            <div class="coming-soon-icon-wrap">
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="2" y1="12" x2="22" y2="12"></line>
-                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
-              </svg>
+          <div class="lang-hub-card">
+            <div class="lang-hub-badge-row">
+              <span class="brand-badge nav-badge-phase2">PHASE 2 CAPABILITY</span>
+              <span class="lang-hub-model-pill">POWERED BY GEMMA 4</span>
             </div>
-            <span class="coming-soon-badge">Phase 2 Roadmap</span>
-            <h2 class="coming-soon-title">Language Intelligence & Dialect Decoding</h2>
-            <p class="coming-soon-desc">
-              Cross-border cybercriminals frequently exploit language barriers by targeting immigrants and travelers with dialect-specific bait. Powered by Gemma 4's vast multilingual corpus, this module will deconstruct localized conversational manipulation across 100+ languages.
-            </p>
-            <div class="coming-soon-features-list">
-              <div class="coming-feature-item">
-                <span style="color: var(--cyan);">●</span>
-                <span>Dialect & Slang Threat Mapping</span>
+            
+            <div class="lang-hub-hero">
+              <div class="lang-hub-icon-wrap">
+                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="2" y1="12" x2="22" y2="12"></line>
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                </svg>
               </div>
-              <div class="coming-feature-item">
-                <span style="color: var(--cyan);">●</span>
-                <span>Cross-Lingual Urgency Normalization</span>
+              <h2 class="lang-hub-title">Multilingual Threat Intelligence &amp; Dialect Decoding</h2>
+              <p class="lang-hub-desc">
+                Cross-border threat actors exploit linguistic barriers by targeting victims with localized dialect bait, vernacular urgency, and deceptive cultural scripts. SHILD AI leverages Google's Gemma 4 (gemma-4-26b-a4b-it) and a conservative entity preservation engine to detect foreign scam patterns, verify raw evidence integrity, and deconstruct coercion in real time.
+              </p>
+            </div>
+
+            <!-- 4 Core Pillars Grid -->
+            <div class="lang-hub-grid">
+              <div class="lang-hub-feature">
+                <div class="lang-hub-feat-icon">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                  </svg>
+                </div>
+                <div>
+                  <h4 class="lang-hub-feat-title">Dialect &amp; Slang Threat Mapping</h4>
+                  <p class="lang-hub-feat-desc">Identifies localized dialect markers across Hindi, Hinglish, Spanish, and multilingual mixtures, mapping regional slang to known cyber deception taxonomies.</p>
+                </div>
               </div>
-              <div class="coming-feature-item">
-                <span style="color: var(--cyan);">●</span>
-                <span>Cultural Scam Vector Recognition</span>
+
+              <div class="lang-hub-feature">
+                <div class="lang-hub-feat-icon">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                  </svg>
+                </div>
+                <div>
+                  <h4 class="lang-hub-feat-title">Zero-Loss Entity Preservation</h4>
+                  <p class="lang-hub-feat-desc">Enforces strict pre- and post-translation regex validation to guarantee sensitive tokens (URLs, OTPs, phone numbers, transaction IDs, monetary sums) are never silently hallucinated or dropped.</p>
+                </div>
               </div>
-              <div class="coming-feature-item">
-                <span style="color: var(--cyan);">●</span>
-                <span>Dual-Text Side-by-Side Deconstruction</span>
+
+              <div class="lang-hub-feature">
+                <div class="lang-hub-feat-icon">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M5 8l6 6"></path>
+                    <path d="M4 14l6-6 2-3"></path>
+                    <path d="M2 5h12"></path>
+                    <path d="M7 2h1"></path>
+                    <path d="M22 22l-5-10-5 10"></path>
+                    <path d="M14 18h6"></path>
+                  </svg>
+                </div>
+                <div>
+                  <h4 class="lang-hub-feat-title">Faithful English Forensic Translation</h4>
+                  <p class="lang-hub-feat-desc">Renders side-by-side English translations preserving original conversational nuance, intimidation, and urgency without modifying raw forensic input evidence.</p>
+                </div>
               </div>
+
+              <div class="lang-hub-feature">
+                <div class="lang-hub-feat-icon">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                  </svg>
+                </div>
+                <div>
+                  <h4 class="lang-hub-feat-title">Cross-Lingual Threat Phrasing</h4>
+                  <p class="lang-hub-feat-desc">Extracts suspicious dialectal phrases, provides precise English equivalents, and explains deceptive psychological mechanics behind each phrase.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Action CTA -->
+            <div class="lang-hub-actions">
+              <a class="btn-primary nav-link" data-view="analyzer" style="text-decoration: none; display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                </svg>
+                <span>Launch Multilingual Analysis in AI Scam Analyzer</span>
+              </a>
             </div>
           </div>
         </section>
