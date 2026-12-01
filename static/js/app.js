@@ -15,6 +15,9 @@ document.addEventListener("DOMContentLoaded", () => {
     systemStatus: null,
     lastAnalysis: null,
     lastLangResult: null,
+    lastAnalyzedMessage: "",
+    lastAnalyzedChannel: "",
+    smartReport: null,
   };
 
   // Sample Messages for One-Click Testing
@@ -132,6 +135,30 @@ document.addEventListener("DOMContentLoaded", () => {
     langPhrasesEmpty: document.getElementById("lang-phrases-empty"),
     langWarningsContainer: document.getElementById("lang-warnings-container"),
     langWarningsList: document.getElementById("lang-warnings-list"),
+
+    // Smart Reporter (Phase 3)
+    navLinkReporter: document.getElementById("nav-link-reporter"),
+    reporterPreAnalysisNotice: document.getElementById("reporter-pre-analysis-notice"),
+    smartReporterSection: document.getElementById("smart-reporter-section"),
+    reporterStatusPill: document.getElementById("reporter-status-pill"),
+    btnToggleReporterPanel: document.getElementById("btn-toggle-reporter-panel"),
+    btnToggleReporterText: document.getElementById("btn-toggle-reporter-text"),
+    smartReporterConfigCard: document.getElementById("smart-reporter-config-card"),
+    reporterRegionSelect: document.getElementById("reporter-region-select"),
+    reporterLossSelect: document.getElementById("reporter-loss-select"),
+    reporterDatetimeInput: document.getElementById("reporter-datetime-input"),
+    reporterNotesInput: document.getElementById("reporter-notes-input"),
+    btnGenerateReport: document.getElementById("btn-generate-report"),
+    smartReporterError: document.getElementById("smart-reporter-error"),
+    smartReporterLoading: document.getElementById("smart-reporter-loading"),
+    smartReporterLoadingText: document.getElementById("smart-reporter-loading-text"),
+    smartReporterPreview: document.getElementById("smart-reporter-preview"),
+    reporterDossierContent: document.getElementById("reporter-dossier-content"),
+    btnDownloadPdf: document.getElementById("btn-download-pdf"),
+    btnDownloadPdfText: document.getElementById("btn-download-pdf-text"),
+    btnPrintReport: document.getElementById("btn-print-report"),
+    btnCopyReport: document.getElementById("btn-copy-report"),
+    btnCopyReportText: document.getElementById("btn-copy-report-text"),
   };
 
   // -------------------------------------------------------------------------
@@ -189,6 +216,10 @@ document.addEventListener("DOMContentLoaded", () => {
     link.addEventListener("click", (e) => {
       e.preventDefault();
       const targetView = link.dataset.view;
+      if (targetView === "reporter") {
+        handleSmartReporterNav();
+        return;
+      }
       if (targetView) {
         switchView(targetView);
       }
@@ -243,6 +274,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Reset Phase 2 Language Intelligence State
     resetLangIntelState();
+
+    // Reset Phase 3 Smart Reporter State
+    resetSmartReporterState();
   }
 
   function checkStaleState() {
@@ -286,6 +320,12 @@ document.addEventListener("DOMContentLoaded", () => {
       if (elements.langIntelSection) {
         elements.langIntelSection.style.display = "none";
       }
+
+      // Invalidate and hide Phase 3 Smart Reporter when content or channel is modified
+      if (elements.smartReporterSection) {
+        elements.smartReporterSection.style.display = "none";
+      }
+      resetSmartReporterState();
     } else {
       if (elements.outputResults) {
         elements.outputResults.classList.remove("is-stale");
@@ -299,6 +339,11 @@ document.addEventListener("DOMContentLoaded", () => {
       if (activeLangResult && elements.langIntelSection && elements.outputResults && elements.outputResults.style.display !== "none") {
         elements.langIntelSection.style.display = "block";
         if (elements.langIntelContent) elements.langIntelContent.style.display = "block";
+      }
+
+      // If user reverted edit back to the analyzed message, restore Phase 3 view if valid
+      if (state.lastAnalysis && elements.smartReporterSection && elements.outputResults && elements.outputResults.style.display !== "none") {
+        elements.smartReporterSection.style.display = "block";
       }
     }
   }
@@ -624,6 +669,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (isLoading) {
       state.lastAnalysis = null;
       state.lastLangResult = null;
+      state.lastAnalyzedMessage = "";
+      state.lastAnalyzedChannel = "";
+      state.smartReport = null;
+      resetSmartReporterState();
       if (elements.langDiscrepancyNotice) elements.langDiscrepancyNotice.style.display = "none";
 
       elements.btnAnalyze.disabled = true;
@@ -849,9 +898,23 @@ document.addEventListener("DOMContentLoaded", () => {
     elements.provenanceChannel.textContent = `Channel: ${source || state.selectedSource}`;
     elements.provenanceTimestamp.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-    // Track Phase 1 analysis for cross-layer discrepancy check
+    // Track Phase 1 analysis for cross-layer discrepancy check and Smart Reporter
     state.lastAnalysis = analysis;
+    state.lastAnalyzedMessage = lastAnalyzedMessage;
+    state.lastAnalyzedChannel = source || state.selectedSource;
     updateCrossLayerDiscrepancyNotice();
+
+    // Coordinate Phase 3 Smart Incident Reporter display
+    if (elements.smartReporterSection) {
+      elements.smartReporterSection.style.display = "block";
+    }
+    if (elements.reporterPreAnalysisNotice) {
+      elements.reporterPreAnalysisNotice.style.display = "none";
+    }
+    if (elements.reporterStatusPill) {
+      elements.reporterStatusPill.className = "lang-pill-status status-idle";
+      elements.reporterStatusPill.textContent = "Ready";
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -1692,6 +1755,899 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       executeLanguageIntelligence(lastLangAnalyzedMessage, lastLangAnalyzedSource);
+    });
+  }
+
+  // =========================================================================
+  // Phase 3: Smart Incident Reporter & Evidence Dossier
+  // =========================================================================
+
+  let isReportCompiling = false;
+  let isPdfGenerating = false;
+
+  function resetSmartReporterState() {
+    state.smartReport = null;
+    isReportCompiling = false;
+    isPdfGenerating = false;
+
+    if (elements.smartReporterSection) {
+      elements.smartReporterSection.style.display = "none";
+    }
+    if (elements.smartReporterConfigCard) {
+      elements.smartReporterConfigCard.style.display = "none";
+    }
+    if (elements.smartReporterPreview) {
+      elements.smartReporterPreview.style.display = "none";
+    }
+    if (elements.smartReporterError) {
+      elements.smartReporterError.style.display = "none";
+      elements.smartReporterError.textContent = "";
+    }
+    if (elements.smartReporterLoading) {
+      elements.smartReporterLoading.style.display = "none";
+    }
+    if (elements.reporterDossierContent) {
+      elements.reporterDossierContent.innerHTML = "";
+    }
+    if (elements.btnToggleReporterText) {
+      elements.btnToggleReporterText.textContent = "Prepare Scam Report Dossier";
+    }
+    if (elements.reporterStatusPill) {
+      elements.reporterStatusPill.className = "lang-pill-status status-idle";
+      elements.reporterStatusPill.textContent = "Ready";
+    }
+    if (elements.reporterRegionSelect) {
+      elements.reporterRegionSelect.value = "IN";
+    }
+    if (elements.reporterLossSelect) {
+      elements.reporterLossSelect.value = "";
+    }
+    if (elements.reporterDatetimeInput) {
+      elements.reporterDatetimeInput.value = "";
+    }
+    if (elements.reporterNotesInput) {
+      elements.reporterNotesInput.value = "";
+    }
+    if (elements.reporterPreAnalysisNotice) {
+      elements.reporterPreAnalysisNotice.style.display = "none";
+    }
+  }
+
+  function handleSmartReporterNav() {
+    if (hasActiveResults && state.lastAnalysis) {
+      if (state.currentView !== "analyzer") {
+        switchView("analyzer");
+      }
+      if (elements.reporterPreAnalysisNotice) {
+        elements.reporterPreAnalysisNotice.style.display = "none";
+      }
+      if (elements.smartReporterSection) {
+        elements.smartReporterSection.style.display = "block";
+      }
+      if (elements.smartReporterConfigCard) {
+        elements.smartReporterConfigCard.style.display = "block";
+        if (elements.btnToggleReporterText) {
+          elements.btnToggleReporterText.textContent = "Collapse Configuration";
+        }
+      }
+      setTimeout(() => {
+        if (elements.smartReporterSection) {
+          elements.smartReporterSection.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }, 50);
+    } else {
+      switchView("analyzer");
+      if (elements.reporterPreAnalysisNotice) {
+        elements.reporterPreAnalysisNotice.style.display = "flex";
+      }
+      if (elements.messageTextarea) {
+        elements.messageTextarea.focus();
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  function handleToggleReporterPanel() {
+    if (!elements.smartReporterConfigCard) return;
+    const isHidden = elements.smartReporterConfigCard.style.display === "none";
+    elements.smartReporterConfigCard.style.display = isHidden ? "block" : "none";
+    if (elements.btnToggleReporterText) {
+      elements.btnToggleReporterText.textContent = isHidden ? "Collapse Configuration" : "Prepare Scam Report Dossier";
+    }
+    if (isHidden && !state.smartReport) {
+      handleGenerateSmartReport();
+    }
+  }
+
+  function buildSmartReportPayload() {
+    const rawMsg = state.lastAnalyzedMessage || (elements.messageTextarea ? elements.messageTextarea.value.trim() : "");
+    const channel = state.lastAnalyzedChannel || state.selectedSource || "Other";
+    const region = (elements.reporterRegionSelect && elements.reporterRegionSelect.value) ? elements.reporterRegionSelect.value : "IN";
+    let loss = elements.reporterLossSelect ? elements.reporterLossSelect.value : "";
+    if (loss === "Not specified" || loss === "none") {
+      loss = "";
+    }
+    const dt = elements.reporterDatetimeInput ? elements.reporterDatetimeInput.value.trim() : "";
+    const notes = elements.reporterNotesInput ? elements.reporterNotesInput.value.trim() : "";
+
+    return {
+      original_message: rawMsg,
+      channel: channel,
+      region: region,
+      analysis: state.lastAnalysis,
+      language_intel: state.lastLangResult,
+      user_context: {
+        financial_loss_reported: loss,
+        incident_datetime: dt,
+        additional_notes: notes
+      }
+    };
+  }
+
+  async function handleGenerateSmartReport() {
+    if (isReportCompiling) return;
+    if (!state.lastAnalysis) {
+      showReporterError("Please perform a forensic analysis of a message before preparing an evidence report.");
+      return;
+    }
+
+    isReportCompiling = true;
+    if (elements.smartReporterError) elements.smartReporterError.style.display = "none";
+    if (elements.smartReporterLoading) elements.smartReporterLoading.style.display = "flex";
+    if (elements.btnGenerateReport) elements.btnGenerateReport.disabled = true;
+    if (elements.reporterStatusPill) {
+      elements.reporterStatusPill.className = "lang-pill-status status-loading";
+      elements.reporterStatusPill.textContent = "Compiling";
+    }
+
+    const payload = buildSmartReportPayload();
+
+    let response;
+    try {
+      response = await fetch("/api/smart-report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+    } catch (networkErr) {
+      console.error("Network communication failure contacting /api/smart-report:", networkErr);
+      showReporterError("Network communication failure. Could not connect to the local SHILD AI server. Verify the server is running on port 5000.");
+      if (elements.reporterStatusPill) {
+        elements.reporterStatusPill.className = "lang-pill-status status-error";
+        elements.reporterStatusPill.textContent = "Network Error";
+      }
+      isReportCompiling = false;
+      if (elements.smartReporterLoading) elements.smartReporterLoading.style.display = "none";
+      if (elements.btnGenerateReport) elements.btnGenerateReport.disabled = false;
+      return;
+    }
+
+    // Safely parse JSON or text response
+    let data = null;
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("application/json")) {
+      try {
+        data = await response.json();
+      } catch (parseErr) {
+        console.warn("Failed to parse JSON response body:", parseErr);
+      }
+    } else {
+      try {
+        const textBody = await response.text();
+        console.warn("Received non-JSON response from /api/smart-report:", textBody);
+      } catch (_) {}
+    }
+
+    if (!response.ok) {
+      let errMsg = "Failed to compile smart report.";
+      if (data && (data.message || data.error)) {
+        errMsg = data.message || data.error;
+      } else if (response.status === 404) {
+        errMsg = "Endpoint Not Found (HTTP 404): The /api/smart-report route is missing. The server process may need to be restarted to load Phase 3 routes.";
+      } else if (response.status === 500) {
+        errMsg = "Server Error (HTTP 500): The server encountered an internal error while compiling the evidence report.";
+      } else {
+        errMsg = `Server returned HTTP ${response.status} (${response.statusText || "Error"}).`;
+      }
+
+      showReporterError(errMsg);
+      if (elements.reporterStatusPill) {
+        elements.reporterStatusPill.className = "lang-pill-status status-error";
+        elements.reporterStatusPill.textContent = `HTTP ${response.status}`;
+      }
+      isReportCompiling = false;
+      if (elements.smartReporterLoading) elements.smartReporterLoading.style.display = "none";
+      if (elements.btnGenerateReport) elements.btnGenerateReport.disabled = false;
+      return;
+    }
+
+    if (!data || !data.report) {
+      showReporterError("Unexpected response structure: server did not return a valid 'report' object.");
+      if (elements.reporterStatusPill) {
+        elements.reporterStatusPill.className = "lang-pill-status status-error";
+        elements.reporterStatusPill.textContent = "Invalid Response";
+      }
+      isReportCompiling = false;
+      if (elements.smartReporterLoading) elements.smartReporterLoading.style.display = "none";
+      if (elements.btnGenerateReport) elements.btnGenerateReport.disabled = false;
+      return;
+    }
+
+    try {
+      state.smartReport = data.report;
+      renderSmartReportPreview(data.report);
+      if (elements.smartReporterPreview) {
+        elements.smartReporterPreview.style.display = "block";
+      }
+      if (elements.reporterStatusPill) {
+        elements.reporterStatusPill.className = "lang-pill-status status-ready";
+        elements.reporterStatusPill.textContent = "Dossier Ready";
+      }
+    } catch (renderErr) {
+      console.error("DOM rendering error in renderSmartReportPreview:", renderErr);
+      showReporterError(`Preview Rendering Error: ${renderErr.message || "Failed to render dossier preview."}`);
+      if (elements.reporterStatusPill) {
+        elements.reporterStatusPill.className = "lang-pill-status status-error";
+        elements.reporterStatusPill.textContent = "Render Error";
+      }
+    } finally {
+      isReportCompiling = false;
+      if (elements.smartReporterLoading) elements.smartReporterLoading.style.display = "none";
+      if (elements.btnGenerateReport) elements.btnGenerateReport.disabled = false;
+    }
+  }
+
+  function showReporterError(msg) {
+    if (!elements.smartReporterError) return;
+    elements.smartReporterError.textContent = msg;
+    elements.smartReporterError.style.display = "block";
+  }
+
+  async function handleDownloadPdf() {
+    if (isPdfGenerating) return;
+    if (!state.lastAnalysis) {
+      showReporterError("Cannot export PDF without verified forensic analysis.");
+      return;
+    }
+
+    isPdfGenerating = true;
+    const btn = elements.btnDownloadPdf;
+    const label = elements.btnDownloadPdfText;
+    if (btn) btn.disabled = true;
+    if (label) label.textContent = "Generating PDF...";
+    if (elements.smartReporterError) elements.smartReporterError.style.display = "none";
+
+    const payload = buildSmartReportPayload();
+
+    let response;
+    try {
+      response = await fetch("/api/smart-report/pdf", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+    } catch (networkErr) {
+      console.error("Network communication failure contacting /api/smart-report/pdf:", networkErr);
+      showReporterError("Network communication failure while downloading PDF dossier. Verify the local server is running on port 5000.");
+      isPdfGenerating = false;
+      if (btn) btn.disabled = false;
+      if (label) label.textContent = "Download Forensic PDF";
+      return;
+    }
+
+    if (!response.ok) {
+      let errMsg = "Failed to generate PDF dossier.";
+      const contentType = response.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        try {
+          const errJson = await response.json();
+          errMsg = errJson.message || errJson.error || errMsg;
+        } catch (_) {}
+      } else if (response.status === 404) {
+        errMsg = "Endpoint Not Found (HTTP 404): The /api/smart-report/pdf route is missing. The server process may need to be restarted to load Phase 3 routes.";
+      } else if (response.status === 500) {
+        errMsg = "Server Error (HTTP 500): The server encountered an error while generating the PDF dossier.";
+      } else {
+        errMsg = `Server returned HTTP ${response.status} (${response.statusText || "Error"}) during PDF export.`;
+      }
+
+      showReporterError(errMsg);
+      isPdfGenerating = false;
+      if (btn) btn.disabled = false;
+      if (label) label.textContent = "Download Forensic PDF";
+      return;
+    }
+
+    try {
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const tempLink = document.createElement("a");
+      tempLink.href = blobUrl;
+      tempLink.download = "shild-ai-scam-report.pdf";
+      document.body.appendChild(tempLink);
+      tempLink.click();
+      document.body.removeChild(tempLink);
+      setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000);
+    } catch (blobErr) {
+      console.error("Blob URL processing error:", blobErr);
+      showReporterError("Failed to process downloaded PDF data.");
+    } finally {
+      isPdfGenerating = false;
+      if (btn) btn.disabled = false;
+      if (label) label.textContent = "Download Forensic PDF";
+    }
+  }
+
+  function handleCopyReport() {
+    if (!state.smartReport) {
+      showReporterError("Please generate the report dossier before copying.");
+      return;
+    }
+    const plainText = compilePlainReportText(state.smartReport);
+    if (!plainText) return;
+
+    const label = elements.btnCopyReportText;
+    const showCopiedFeedback = () => {
+      if (label) label.textContent = "✓ Copied!";
+      setTimeout(() => {
+        if (label) label.textContent = "Copy Text Report";
+      }, 2500);
+    };
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(plainText)
+        .then(showCopiedFeedback)
+        .catch(() => fallbackCopy(plainText, showCopiedFeedback));
+    } else {
+      fallbackCopy(plainText, showCopiedFeedback);
+    }
+  }
+
+  function fallbackCopy(text, callback) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+      document.execCommand("copy");
+      if (callback) callback();
+    } catch (err) {
+      console.warn("Clipboard copy failed:", err);
+      showReporterError("Could not copy report text to clipboard.");
+    }
+    document.body.removeChild(ta);
+  }
+
+  function compilePlainReportText(report) {
+    if (!report) return "";
+    const ev = report.original_evidence || {};
+    const ind = report.extracted_indicators || {};
+    const ai = report.ai_assessment || {};
+    const uc = report.user_context || {};
+    const guidance = Array.isArray(report.reporting_guidance) ? report.reporting_guidance : [];
+
+    let out = "========================================================\n";
+    out += "  SHILD AI — INCIDENT EVIDENCE DOSSIER\n";
+    out += "========================================================\n\n";
+    out += (report.submission_disclaimer || "") + "\n\n";
+
+    out += "1. ORIGINAL EVIDENCE & CRYPTOGRAPHIC VERIFICATION:\n";
+    out += "--------------------------------------------------------\n";
+    out += `SHA-256 Fingerprint: ${ev.sha256_fingerprint || "--"}\n`;
+    out += `Channel:             ${ev.channel || "--"}\n`;
+    out += `Captured At (UTC):   ${ev.captured_at_utc || "--"}\n\n`;
+    out += "Verbatim Message Content (Strictly Unmodified):\n";
+    out += `\"\"\"\n${ev.original_message || ""}\n\"\"\"\n\n`;
+
+    out += "2. EXTRACTED THREAT INDICATORS (DEFANGED):\n";
+    out += "--------------------------------------------------------\n";
+    const addCat = (title, items) => {
+      out += `${title}:\n`;
+      if (Array.isArray(items) && items.length > 0) {
+        items.forEach(itm => { out += `  • ${itm}\n`; });
+      } else {
+        out += "  • None detected\n";
+      }
+    };
+    addCat("Defanged URLs", ind.urls);
+    addCat("Phone Numbers", ind.phone_numbers);
+    addCat("Email Addresses", ind.email_addresses);
+    addCat("Monetary Amounts", ind.monetary_amounts);
+    addCat("Verification Codes/OTPs", ind.otps_and_codes);
+    addCat("Transaction IDs", ind.transaction_ids);
+    out += "\n";
+
+    out += "3. AI FORENSIC ASSESSMENT (GOOGLE GEMMA 4):\n";
+    out += "--------------------------------------------------------\n";
+    out += `Assessed Threat Level: ${ai.risk_level || "Uncertain"}\n`;
+    out += `Executive Summary:     ${ai.summary || "None"}\n`;
+    if (Array.isArray(ai.red_flags) && ai.red_flags.length > 0) {
+      out += "Red Flags:\n";
+      ai.red_flags.forEach(rf => { out += `  • ${rf}\n`; });
+    }
+    if (Array.isArray(ai.manipulation_tactics) && ai.manipulation_tactics.length > 0) {
+      out += "Manipulation Tactics:\n";
+      ai.manipulation_tactics.forEach(t => { out += `  • ${t}\n`; });
+    }
+    if (Array.isArray(ai.recommended_actions) && ai.recommended_actions.length > 0) {
+      out += "Recommended Actions:\n";
+      ai.recommended_actions.forEach(a => { out += `  [ ] ${a}\n`; });
+    }
+    if (ai.language_intel_available) {
+      out += `Language Intelligence: ${ai.detected_language || "Multilingual"}\n`;
+      if (ai.english_translation) {
+        out += `Faithful Translation:  ${ai.english_translation}\n`;
+      }
+    }
+    out += `Classification Note:   ${ai.classification_note || ""}\n\n`;
+
+    out += "4. VOLUNTARY USER CONTEXT:\n";
+    out += "--------------------------------------------------------\n";
+    out += `Source Note:             ${uc.source_note || ""}\n`;
+    out += `Financial Loss Reported: ${uc.financial_loss_reported || "Not specified"}\n`;
+    out += `Incident Date/Time:      ${uc.incident_datetime || "Not specified"}\n`;
+    out += `Additional User Notes:   ${uc.additional_notes || "None provided."}\n\n`;
+
+    out += `5. VERIFIED REPORTING GUIDANCE (REGION: ${report.region || "IN"}):\n`;
+    out += "--------------------------------------------------------\n";
+    guidance.forEach(g => {
+      out += `• ${g.authority || "Official Authority"}\n`;
+      if (g.portal_url) out += `  Portal:   ${g.portal_url}\n`;
+      if (g.helpline) out += `  Helpline: ${g.helpline}\n`;
+      if (g.recommended_for) out += `  Purpose:  ${g.recommended_for}\n`;
+      if (g.action_steps) out += `  Action:   ${g.action_steps}\n`;
+      out += "\n";
+    });
+
+    out += "========================================================\n";
+    out += "  SHILD AI — Think Before You Trust.\n";
+    out += "========================================================\n";
+    return out;
+  }
+
+  function renderSmartReportPreview(report) {
+    if (!elements.reporterDossierContent) return;
+    const container = elements.reporterDossierContent;
+    container.innerHTML = "";
+
+    // 1. SECTION 1: ORIGINAL EVIDENCE & CRYPTOGRAPHIC VERIFICATION
+    const ev = report.original_evidence || {};
+    const card1 = document.createElement("div");
+    card1.className = "reporter-card";
+
+    const header1 = document.createElement("div");
+    header1.className = "reporter-card-header";
+    const title1 = document.createElement("h5");
+    title1.className = "reporter-card-title";
+    title1.textContent = "1. Original Evidence & Cryptographic Verification";
+    header1.appendChild(title1);
+    card1.appendChild(header1);
+
+    const body1 = document.createElement("div");
+    body1.className = "reporter-card-body";
+
+    const metaRow = document.createElement("div");
+    metaRow.className = "reporter-meta-row";
+
+    const shaItem = document.createElement("div");
+    const shaLabel = document.createElement("span");
+    shaLabel.textContent = "SHA-256: ";
+    const shaTag = document.createElement("code");
+    shaTag.className = "reporter-mono-tag";
+    shaTag.textContent = ev.sha256_fingerprint || "--";
+    shaItem.appendChild(shaLabel);
+    shaItem.appendChild(shaTag);
+    metaRow.appendChild(shaItem);
+
+    const chItem = document.createElement("div");
+    const chLabel = document.createElement("span");
+    chLabel.textContent = "Channel: ";
+    const chVal = document.createElement("span");
+    chVal.className = "reporter-meta-val";
+    chVal.textContent = ev.channel || "--";
+    chItem.appendChild(chLabel);
+    chItem.appendChild(chVal);
+    metaRow.appendChild(chItem);
+
+    const capItem = document.createElement("div");
+    const capLabel = document.createElement("span");
+    capLabel.textContent = "Captured (UTC): ";
+    const capVal = document.createElement("span");
+    capVal.className = "reporter-meta-val";
+    capVal.textContent = ev.captured_at_utc || "--";
+    capItem.appendChild(capLabel);
+    capItem.appendChild(capVal);
+    metaRow.appendChild(capItem);
+
+    body1.appendChild(metaRow);
+
+    const rawLabel = document.createElement("div");
+    rawLabel.style.fontSize = "0.8rem";
+    rawLabel.style.color = "var(--text-muted)";
+    rawLabel.style.marginBottom = "6px";
+    rawLabel.textContent = "Verbatim Input Message (Strictly Unmodified):";
+    body1.appendChild(rawLabel);
+
+    const rawBox = document.createElement("div");
+    rawBox.className = "reporter-raw-box";
+    rawBox.textContent = ev.original_message || "";
+    body1.appendChild(rawBox);
+
+    card1.appendChild(body1);
+    container.appendChild(card1);
+
+    // 2. SECTION 2: EXTRACTED THREAT INDICATORS
+    const ind = report.extracted_indicators || {};
+    const card2 = document.createElement("div");
+    card2.className = "reporter-card";
+
+    const header2 = document.createElement("div");
+    header2.className = "reporter-card-header";
+    const title2 = document.createElement("h5");
+    title2.className = "reporter-card-title";
+    title2.textContent = "2. Extracted Threat Indicators (Defanged)";
+    header2.appendChild(title2);
+    card2.appendChild(header2);
+
+    const body2 = document.createElement("div");
+    body2.className = "reporter-card-body";
+
+    const indGrid = document.createElement("div");
+    indGrid.className = "reporter-indicators-grid";
+
+    const categories = [
+      { key: "urls", label: "Defanged Web Addresses (URLs)" },
+      { key: "phone_numbers", label: "Phone Numbers & Shortcodes" },
+      { key: "email_addresses", label: "Email Addresses" },
+      { key: "monetary_amounts", label: "Monetary Amounts" },
+      { key: "otps_and_codes", label: "Verification Codes / OTPs" },
+      { key: "transaction_ids", label: "Transaction Reference IDs" }
+    ];
+
+    categories.forEach(cat => {
+      const group = document.createElement("div");
+      group.className = "reporter-indicator-group";
+
+      const label = document.createElement("div");
+      label.className = "reporter-indicator-label";
+      label.textContent = cat.label;
+      group.appendChild(label);
+
+      const items = Array.isArray(ind[cat.key]) ? ind[cat.key] : [];
+      if (items.length > 0) {
+        const ul = document.createElement("ul");
+        ul.className = "reporter-indicator-list";
+        items.forEach(itm => {
+          const li = document.createElement("li");
+          li.className = "reporter-indicator-item";
+          li.textContent = itm;
+          ul.appendChild(li);
+        });
+        group.appendChild(ul);
+      } else {
+        const emptySpan = document.createElement("span");
+        emptySpan.className = "reporter-indicator-empty";
+        emptySpan.textContent = "None detected";
+        group.appendChild(emptySpan);
+      }
+      indGrid.appendChild(group);
+    });
+
+    body2.appendChild(indGrid);
+    card2.appendChild(body2);
+    container.appendChild(card2);
+
+    // 3. SECTION 3: AI FORENSIC ASSESSMENT
+    const ai = report.ai_assessment || {};
+    const card3 = document.createElement("div");
+    card3.className = "reporter-card";
+
+    const header3 = document.createElement("div");
+    header3.className = "reporter-card-header";
+    const title3 = document.createElement("h5");
+    title3.className = "reporter-card-title";
+    title3.textContent = "3. AI Forensic Assessment (Gemma 4)";
+    header3.appendChild(title3);
+    card3.appendChild(header3);
+
+    const body3 = document.createElement("div");
+    body3.className = "reporter-card-body";
+
+    const riskRow = document.createElement("div");
+    riskRow.style.marginBottom = "10px";
+    const riskPill = document.createElement("span");
+    const riskLvl = (ai.risk_level || "Uncertain");
+    let pillClass = "status-warning";
+    if (riskLvl.toLowerCase().includes("high")) pillClass = "status-danger";
+    else if (riskLvl.toLowerCase().includes("low")) pillClass = "status-success";
+    riskPill.className = "lang-pill-status " + pillClass;
+    riskPill.textContent = "Assessed Threat: " + riskLvl;
+    riskRow.appendChild(riskPill);
+    body3.appendChild(riskRow);
+
+    if (ai.summary) {
+      const sumHeader = document.createElement("strong");
+      sumHeader.style.display = "block";
+      sumHeader.style.fontSize = "0.84rem";
+      sumHeader.style.color = "var(--text-secondary)";
+      sumHeader.style.marginBottom = "4px";
+      sumHeader.textContent = "Threat Executive Summary:";
+      body3.appendChild(sumHeader);
+
+      const sumP = document.createElement("p");
+      sumP.style.fontSize = "0.85rem";
+      sumP.style.color = "var(--text-primary)";
+      sumP.style.marginBottom = "10px";
+      sumP.textContent = ai.summary;
+      body3.appendChild(sumP);
+    }
+
+    const redFlags = Array.isArray(ai.red_flags) ? ai.red_flags : [];
+    if (redFlags.length > 0) {
+      const rfTitle = document.createElement("strong");
+      rfTitle.style.display = "block";
+      rfTitle.style.fontSize = "0.84rem";
+      rfTitle.style.color = "var(--risk-high)";
+      rfTitle.style.marginBottom = "4px";
+      rfTitle.textContent = "Suspicious Phrases & Red Flags:";
+      body3.appendChild(rfTitle);
+
+      const rfUl = document.createElement("ul");
+      rfUl.style.margin = "0 0 10px 18px";
+      rfUl.style.fontSize = "0.82rem";
+      rfUl.style.color = "var(--text-secondary)";
+      redFlags.forEach(rf => {
+        const li = document.createElement("li");
+        li.textContent = rf;
+        rfUl.appendChild(li);
+      });
+      body3.appendChild(rfUl);
+    }
+
+    const tactics = Array.isArray(ai.manipulation_tactics) ? ai.manipulation_tactics : [];
+    if (tactics.length > 0) {
+      const tctTitle = document.createElement("strong");
+      tctTitle.style.display = "block";
+      tctTitle.style.fontSize = "0.84rem";
+      tctTitle.style.color = "var(--violet)";
+      tctTitle.style.marginBottom = "4px";
+      tctTitle.textContent = "Manipulation Tactics Detected:";
+      body3.appendChild(tctTitle);
+
+      const tctUl = document.createElement("ul");
+      tctUl.style.margin = "0 0 10px 18px";
+      tctUl.style.fontSize = "0.82rem";
+      tctUl.style.color = "var(--text-secondary)";
+      tactics.forEach(t => {
+        const li = document.createElement("li");
+        li.textContent = t;
+        tctUl.appendChild(li);
+      });
+      body3.appendChild(tctUl);
+    }
+
+    const actions = Array.isArray(ai.recommended_actions) ? ai.recommended_actions : [];
+    if (actions.length > 0) {
+      const actTitle = document.createElement("strong");
+      actTitle.style.display = "block";
+      actTitle.style.fontSize = "0.84rem";
+      actTitle.style.color = "var(--cyan)";
+      actTitle.style.marginBottom = "4px";
+      actTitle.textContent = "Recommended Defensive Actions:";
+      body3.appendChild(actTitle);
+
+      const actUl = document.createElement("ul");
+      actUl.style.margin = "0 0 10px 18px";
+      actUl.style.fontSize = "0.82rem";
+      actUl.style.color = "var(--text-secondary)";
+      actions.forEach(a => {
+        const li = document.createElement("li");
+        li.textContent = a;
+        actUl.appendChild(li);
+      });
+      body3.appendChild(actUl);
+    }
+
+    if (ai.language_intel_available) {
+      const langBox = document.createElement("div");
+      langBox.style.padding = "8px 12px";
+      langBox.style.background = "rgba(61, 225, 232, 0.05)";
+      langBox.style.borderRadius = "var(--radius-sm)";
+      langBox.style.border = "1px solid rgba(61, 225, 232, 0.2)";
+      langBox.style.marginBottom = "10px";
+
+      const langTitle = document.createElement("strong");
+      langTitle.style.display = "block";
+      langTitle.style.fontSize = "0.82rem";
+      langTitle.style.color = "var(--cyan)";
+      langTitle.textContent = "Language Intelligence: " + (ai.detected_language || "Multilingual");
+      langBox.appendChild(langTitle);
+
+      if (ai.english_translation) {
+        const transP = document.createElement("p");
+        transP.style.fontSize = "0.82rem";
+        transP.style.color = "var(--text-secondary)";
+        transP.style.marginTop = "4px";
+        transP.textContent = "Translation: " + ai.english_translation;
+        langBox.appendChild(transP);
+      }
+      body3.appendChild(langBox);
+    }
+
+    const classNote = document.createElement("div");
+    classNote.style.fontSize = "0.76rem";
+    classNote.style.color = "var(--text-subtle)";
+    classNote.style.fontStyle = "italic";
+    classNote.textContent = ai.classification_note || "";
+    body3.appendChild(classNote);
+
+    card3.appendChild(body3);
+    container.appendChild(card3);
+
+    // 4. SECTION 4: VOLUNTARY USER CONTEXT
+    const uc = report.user_context || {};
+    const card4 = document.createElement("div");
+    card4.className = "reporter-card";
+
+    const header4 = document.createElement("div");
+    header4.className = "reporter-card-header";
+    const title4 = document.createElement("h5");
+    title4.className = "reporter-card-title";
+    title4.textContent = "4. Voluntary User Context (Unverified)";
+    header4.appendChild(title4);
+    card4.appendChild(header4);
+
+    const body4 = document.createElement("div");
+    body4.className = "reporter-card-body";
+
+    const sourceNote = document.createElement("div");
+    sourceNote.style.fontSize = "0.76rem";
+    sourceNote.style.color = "var(--text-subtle)";
+    sourceNote.style.fontStyle = "italic";
+    sourceNote.style.marginBottom = "8px";
+    sourceNote.textContent = uc.source_note || "";
+    body4.appendChild(sourceNote);
+
+    const lossRow = document.createElement("div");
+    lossRow.style.fontSize = "0.82rem";
+    lossRow.style.marginBottom = "4px";
+    const lossLabel = document.createElement("strong");
+    lossLabel.textContent = "Financial Loss Reported: ";
+    const lossVal = document.createElement("span");
+    lossVal.textContent = uc.financial_loss_reported || "Not specified";
+    lossRow.appendChild(lossLabel);
+    lossRow.appendChild(lossVal);
+    body4.appendChild(lossRow);
+
+    const dtRow = document.createElement("div");
+    dtRow.style.fontSize = "0.82rem";
+    dtRow.style.marginBottom = "6px";
+    const dtLabel = document.createElement("strong");
+    dtLabel.textContent = "Incident Date / Time: ";
+    const dtVal = document.createElement("span");
+    dtVal.textContent = uc.incident_datetime || "Not specified";
+    dtRow.appendChild(dtLabel);
+    dtRow.appendChild(dtVal);
+    body4.appendChild(dtRow);
+
+    const notesLabel = document.createElement("strong");
+    notesLabel.style.display = "block";
+    notesLabel.style.fontSize = "0.82rem";
+    notesLabel.style.color = "var(--text-secondary)";
+    notesLabel.textContent = "Additional User Notes:";
+    body4.appendChild(notesLabel);
+
+    const notesBox = document.createElement("div");
+    notesBox.className = "reporter-raw-box";
+    notesBox.style.marginTop = "4px";
+    notesBox.textContent = uc.additional_notes || "None provided.";
+    body4.appendChild(notesBox);
+
+    card4.appendChild(body4);
+    container.appendChild(card4);
+
+    // 5. SECTION 5: VERIFIED REPORTING GUIDANCE
+    const guidance = Array.isArray(report.reporting_guidance) ? report.reporting_guidance : [];
+    const card5 = document.createElement("div");
+    card5.className = "reporter-card";
+
+    const header5 = document.createElement("div");
+    header5.className = "reporter-card-header";
+    const title5 = document.createElement("h5");
+    title5.className = "reporter-card-title";
+    title5.textContent = `5. Verified Reporting Guidance (${report.region || "IN"})`;
+    header5.appendChild(title5);
+    card5.appendChild(header5);
+
+    const body5 = document.createElement("div");
+    body5.className = "reporter-card-body";
+
+    guidance.forEach(g => {
+      const gCard = document.createElement("div");
+      gCard.className = "reporter-guidance-card";
+
+      const gTop = document.createElement("div");
+      gTop.className = "reporter-guidance-top";
+
+      const gName = document.createElement("span");
+      gName.className = "reporter-guidance-name";
+      gName.textContent = g.authority || "Authority";
+      gTop.appendChild(gName);
+
+      if (g.helpline) {
+        const gHlp = document.createElement("span");
+        gHlp.className = "reporter-guidance-helpline";
+        gHlp.textContent = "Helpline: " + g.helpline;
+        gTop.appendChild(gHlp);
+      }
+      gCard.appendChild(gTop);
+
+      if (g.portal_url) {
+        const gUrl = document.createElement("div");
+        gUrl.className = "reporter-guidance-url";
+        const a = document.createElement("a");
+        a.href = g.portal_url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = g.portal_url;
+        gUrl.appendChild(a);
+        gCard.appendChild(gUrl);
+      }
+
+      if (g.recommended_for) {
+        const gRec = document.createElement("div");
+        gRec.style.fontSize = "0.8rem";
+        gRec.style.color = "var(--text-secondary)";
+        gRec.style.marginBottom = "4px";
+        const gRecLabel = document.createElement("strong");
+        gRecLabel.textContent = "Recommended for: ";
+        gRec.appendChild(gRecLabel);
+        const gRecSpan = document.createElement("span");
+        gRecSpan.textContent = g.recommended_for;
+        gRec.appendChild(gRecSpan);
+        gCard.appendChild(gRec);
+      }
+
+      if (g.action_steps) {
+        const gSteps = document.createElement("div");
+        gSteps.className = "reporter-guidance-steps";
+        gSteps.textContent = g.action_steps;
+        gCard.appendChild(gSteps);
+      }
+
+      body5.appendChild(gCard);
+    });
+
+    card5.appendChild(body5);
+    container.appendChild(card5);
+  }
+
+  // Bind Smart Reporter Events
+  if (elements.btnToggleReporterPanel) {
+    elements.btnToggleReporterPanel.addEventListener("click", handleToggleReporterPanel);
+  }
+  if (elements.btnGenerateReport) {
+    elements.btnGenerateReport.addEventListener("click", handleGenerateSmartReport);
+  }
+  if (elements.btnDownloadPdf) {
+    elements.btnDownloadPdf.addEventListener("click", handleDownloadPdf);
+  }
+  if (elements.btnPrintReport) {
+    elements.btnPrintReport.addEventListener("click", () => {
+      window.print();
+    });
+  }
+  if (elements.btnCopyReport) {
+    elements.btnCopyReport.addEventListener("click", handleCopyReport);
+  }
+  if (elements.reporterRegionSelect) {
+    elements.reporterRegionSelect.addEventListener("change", () => {
+      if (state.smartReport) {
+        handleGenerateSmartReport();
+      }
     });
   }
 

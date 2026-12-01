@@ -79,7 +79,7 @@
             </a>
           </li>
           <li>
-            <a class="nav-link" data-view="reporter">
+            <a class="nav-link" data-view="reporter" id="nav-link-reporter">
               <span class="nav-icon">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -90,7 +90,7 @@
                 </svg>
               </span>
               <span>Smart Reporter</span>
-              <span class="nav-badge-next">Coming Next</span>
+              <span class="brand-badge nav-badge-phase2">PHASE 3</span>
             </a>
           </li>
           <li>
@@ -391,6 +391,16 @@ I am currently in an urgent off-site board negotiation and cannot answer voice c
                   <h2>Inspect Suspicious Message</h2>
                   <p>Select origin channel and enter full message payload</p>
                 </div>
+              </div>
+
+              <!-- Inline Pre-Analysis Guide Notice for Smart Reporter -->
+              <div id="reporter-pre-analysis-notice" class="reporter-inline-notice" style="display: none;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+                <span>Please analyze a suspicious message first. Smart Reporter uses verified AI forensic findings to organize your evidence dossier.</span>
               </div>
 
               <!-- Channel Selector -->
@@ -847,6 +857,157 @@ I am currently in an urgent off-site board negotiation and cannot answer voice c
                       </svg>
                       <span>Linguistic intelligence &amp; translations are generated via Gemma 4 (gemma-4-26b-a4b-it). In ambiguous or high-stakes forensic investigations, always inspect raw original message evidence. External links in text are rendered non-executable to prevent accidental access.</span>
                     </div>
+                  </div>
+                </div>
+
+                <!-- ==================================================================
+                     SMART INCIDENT REPORTER SECTION (PHASE 3)
+                     ================================================================== -->
+                <div id="smart-reporter-section" class="smart-reporter-section" style="display: none;">
+                  <!-- Section Header -->
+                  <div class="smart-reporter-header">
+                    <div class="smart-reporter-header-left">
+                      <div class="smart-reporter-icon-wrap">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                          <polyline points="14 2 14 8 20 8"></polyline>
+                          <line x1="16" y1="13" x2="8" y2="13"></line>
+                          <line x1="16" y1="17" x2="8" y2="17"></line>
+                          <polyline points="10 9 9 9 8 9"></polyline>
+                        </svg>
+                      </div>
+                      <div>
+                        <h4 class="smart-reporter-title">Smart Incident Reporter &amp; Evidence Dossier</h4>
+                        <span class="smart-reporter-subtitle">User-Controlled Evidence Organizer &bull; Verified Guidance &bull; PDF Exporter</span>
+                      </div>
+                    </div>
+                    <div class="smart-reporter-header-right">
+                      <span id="reporter-status-pill" class="lang-pill-status status-idle">Ready</span>
+                    </div>
+                  </div>
+
+                  <!-- Toggle / Action Header Bar -->
+                  <div class="smart-reporter-toolbar">
+                    <button type="button" id="btn-toggle-reporter-panel" class="btn-toggle-reporter">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                      </svg>
+                      <span id="btn-toggle-reporter-text">Prepare Scam Report Dossier</span>
+                    </button>
+                    <span class="reporter-toolbar-hint">Organize cryptographic evidence &amp; reporting instructions</span>
+                  </div>
+
+                  <!-- Configuration & User Context Card -->
+                  <div id="smart-reporter-config-card" class="smart-reporter-config-card" style="display: none;">
+                    <div class="reporter-config-grid">
+                      <!-- Region Selector -->
+                      <div class="reporter-form-group">
+                        <label for="reporter-region-select" class="reporter-label">
+                          <span>Reporting Jurisdiction / Region:</span>
+                        </label>
+                        <select id="reporter-region-select" class="reporter-select">
+                          <option value="IN" selected>India (National Cyber Crime Portal 1930 / Sanchar Saathi)</option>
+                          <option value="US">United States (FBI IC3 / FTC ReportFraud / 7726 SMS)</option>
+                          <option value="OTHER">Other / International (National Authority &amp; Bank Helpline)</option>
+                        </select>
+                      </div>
+
+                      <!-- Financial Loss Reported -->
+                      <div class="reporter-form-group">
+                        <label for="reporter-loss-select" class="reporter-label">
+                          <span>Financial Loss Occurred?</span>
+                        </label>
+                        <select id="reporter-loss-select" class="reporter-select">
+                          <option value="" selected>Not specified</option>
+                          <option value="No">No financial loss</option>
+                          <option value="Yes">Yes, monetary/banking loss occurred</option>
+                          <option value="Unsure">Unsure / Pending bank review</option>
+                        </select>
+                      </div>
+
+                      <!-- Incident Date & Time -->
+                      <div class="reporter-form-group">
+                        <label for="reporter-datetime-input" class="reporter-label">
+                          <span>Incident Date / Time (Optional):</span>
+                        </label>
+                        <input type="text" id="reporter-datetime-input" class="reporter-input" placeholder="e.g. 2026-11-27 14:30 UTC" maxlength="100">
+                      </div>
+
+                      <!-- Additional Notes -->
+                      <div class="reporter-form-group reporter-grid-full">
+                        <label for="reporter-notes-input" class="reporter-label">
+                          <span>Additional Voluntary Notes (Optional, max 2000 chars):</span>
+                        </label>
+                        <textarea id="reporter-notes-input" class="reporter-textarea" placeholder="Add any relevant voluntary context (e.g., recipient bank account, unverified sender handle, communication timeline)..." maxlength="2000" rows="2"></textarea>
+                      </div>
+                    </div>
+
+                    <div class="reporter-config-actions">
+                      <button type="button" id="btn-generate-report" class="btn btn-primary reporter-btn-generate">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                        </svg>
+                        <span>Generate / Update Report Dossier</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Error Banner -->
+                  <div id="smart-reporter-error" class="smart-reporter-error" style="display: none;"></div>
+
+                  <!-- Loading Spinner -->
+                  <div id="smart-reporter-loading" class="smart-reporter-loading" style="display: none;">
+                    <div class="lang-radar-pulse"></div>
+                    <span id="smart-reporter-loading-text">Compiling Evidence Dossier...</span>
+                  </div>
+
+                  <!-- Structured Dossier Preview Container -->
+                  <div id="smart-reporter-preview" class="smart-reporter-preview" style="display: none;">
+                    <!-- Action Buttons Toolbar -->
+                    <div class="reporter-preview-toolbar">
+                      <div class="reporter-toolbar-actions">
+                        <button type="button" id="btn-download-pdf" class="btn-export btn-export-primary">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                          </svg>
+                          <span id="btn-download-pdf-text">Download Forensic PDF</span>
+                        </button>
+                        <button type="button" id="btn-print-report" class="btn-export btn-export-secondary">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                            <rect x="6" y="14" width="12" height="8"></rect>
+                          </svg>
+                          <span>Print / Save as PDF</span>
+                        </button>
+                        <button type="button" id="btn-copy-report" class="btn-export btn-export-secondary">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                          </svg>
+                          <span id="btn-copy-report-text">Copy Text Report</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- Top-level Non-Submission Disclaimer Notice -->
+                    <div id="reporter-disclaimer-banner" class="reporter-disclaimer-banner">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                      </svg>
+                      <div class="reporter-disclaimer-body">
+                        <strong class="reporter-disclaimer-title">DRAFT EVIDENCE DOSSIER — MANUAL SUBMISSION REQUIRED</strong>
+                        <p class="reporter-disclaimer-text">Prepared by SHILD AI for your review and manual filing. No report has been automatically submitted to any government portal, bank, carrier, or law enforcement agency.</p>
+                      </div>
+                    </div>
+
+                    <!-- Dynamic Sections Container (Populated via safe DOM createElement/textContent ONLY) -->
+                    <div id="reporter-dossier-content" class="reporter-dossier-content"></div>
                   </div>
                 </div>
 

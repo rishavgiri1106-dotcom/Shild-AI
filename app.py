@@ -15,7 +15,7 @@ import time
 import logging
 import warnings
 from typing import List, Optional
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, Response
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field, ValidationError
 
@@ -30,6 +30,9 @@ from language_intel_schemas import (
     SafeErrorInfo
 )
 from language_intel_service import run_language_intelligence
+
+# Smart Incident Reporter & PDF generation (Phase 3)
+from smart_reporter import build_smart_report, generate_smart_report_pdf
 
 # Filter non-critical deprecation and LibreSSL warnings on legacy system pythons
 warnings.filterwarnings("ignore", category=FutureWarning, module="google.auth")
@@ -624,6 +627,118 @@ def language_intelligence():
             )
         )
         return jsonify(fallback_resp.model_dump()), 500
+
+
+@app.route("/api/smart-report", methods=["POST"])
+def smart_report():
+    """
+    Construct a verified incident report dossier (Phase 3).
+    Reuses in-memory Phase 1 and Phase 2 outputs with zero additional LLM inference.
+    """
+    data = request.get_json(silent=True)
+    if not data or not isinstance(data, dict):
+        return jsonify({
+            "error": "Invalid Request",
+            "code": "INVALID_JSON",
+            "message": "Request body must be a valid JSON object."
+        }), 400
+
+    try:
+        report = build_smart_report(data)
+        logger.info(
+            f"Smart report generated | Region: {report.get('region')} | "
+            f"Channel: {report.get('original_evidence', {}).get('channel')} | "
+            f"SHA256: {report.get('original_evidence', {}).get('sha256_fingerprint', '')[:8]}..."
+        )
+        return jsonify({"report": report}), 200
+
+    except ValueError as ve:
+        err_msg = str(ve)
+        code = "VALIDATION_ERROR"
+        if "maximum allowed length" in err_msg.lower():
+            code = "PAYLOAD_TOO_LARGE"
+        elif "non-empty string" in err_msg.lower():
+            code = "EMPTY_MESSAGE"
+        elif "channel" in err_msg.lower():
+            code = "INVALID_CHANNEL"
+        elif "region" in err_msg.lower():
+            code = "INVALID_REGION"
+        elif "analysis" in err_msg.lower():
+            code = "MISSING_ANALYSIS"
+
+        return jsonify({
+            "error": "Validation Error",
+            "code": code,
+            "message": err_msg
+        }), 400
+
+    except Exception as e:
+        err_type = type(e).__name__
+        logger.error(f"Unexpected error in /api/smart-report ({err_type})")
+        return jsonify({
+            "error": "Report Generation Error",
+            "code": "INTERNAL_ERROR",
+            "message": "An error occurred while compiling the evidence report dossier."
+        }), 500
+
+
+@app.route("/api/smart-report/pdf", methods=["POST"])
+def smart_report_pdf():
+    """
+    Generate and download an in-memory forensic PDF incident dossier (Phase 3).
+    Evaluates evidence ephemerally in memory without writing to disk.
+    """
+    data = request.get_json(silent=True)
+    if not data or not isinstance(data, dict):
+        return jsonify({
+            "error": "Invalid Request",
+            "code": "INVALID_JSON",
+            "message": "Request body must be a valid JSON object."
+        }), 400
+
+    try:
+        report = build_smart_report(data)
+        pdf_bytes = generate_smart_report_pdf(report)
+        logger.info(
+            f"Smart report PDF exported | Size: {len(pdf_bytes)} bytes | "
+            f"SHA256: {report.get('original_evidence', {}).get('sha256_fingerprint', '')[:8]}..."
+        )
+        return Response(
+            bytes(pdf_bytes),
+            mimetype="application/pdf",
+            headers={
+                "Content-Disposition": 'attachment; filename="shild-ai-scam-report.pdf"'
+            }
+        )
+
+    except ValueError as ve:
+        err_msg = str(ve)
+        code = "VALIDATION_ERROR"
+        if "maximum allowed length" in err_msg.lower():
+            code = "PAYLOAD_TOO_LARGE"
+        elif "non-empty string" in err_msg.lower():
+            code = "EMPTY_MESSAGE"
+        elif "channel" in err_msg.lower():
+            code = "INVALID_CHANNEL"
+        elif "region" in err_msg.lower():
+            code = "INVALID_REGION"
+        elif "analysis" in err_msg.lower():
+            code = "MISSING_ANALYSIS"
+
+        return jsonify({
+            "error": "Validation Error",
+            "code": code,
+            "message": err_msg
+        }), 400
+
+    except Exception as e:
+        err_type = type(e).__name__
+        logger.error(f"Unexpected error in /api/smart-report/pdf ({err_type})")
+        return jsonify({
+            "error": "PDF Generation Error",
+            "code": "PDF_EXPORT_FAILURE",
+            "message": "An error occurred while generating the PDF evidence dossier."
+        }), 500
 
 
 if __name__ == "__main__":

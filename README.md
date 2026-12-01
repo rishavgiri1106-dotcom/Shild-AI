@@ -16,7 +16,7 @@ Traditional security tools rely primarily on passive filtering: they silently qu
 
 ## How SHILD AI Works: High-Level Architecture
 
-SHILD AI operates as a dual-pipeline analysis system powered by Google Gemma 4 (`gemma-4-26b-a4b-it`) and a deterministic entity validation layer:
+SHILD AI operates as a modular three-phase cognitive defense pipeline powered by Google Gemma 4 (`gemma-4-26b-a4b-it`), a deterministic entity validation layer, and a zero-LLM evidentiary Smart Reporter:
 
 ```text
                       +---------------------------------------+
@@ -33,7 +33,7 @@ SHILD AI operates as a dual-pipeline analysis system powered by Google Gemma 4 (
                 +-------------------------+-------------------------+
                 |                                                   |
                 v                                                   v
-   [ Pipeline 1: Core Analyzer ]                       [ Pipeline 2: Language Intel ]
+   [ Phase 1: Core Analyzer ]                          [ Phase 2: Language Intel ]
    +-----------------------------+                     +-----------------------------+
    | POST /api/analyze           |                     | POST /api/language-intel    |
    |                             |                     |                             |
@@ -50,16 +50,32 @@ SHILD AI operates as a dual-pipeline analysis system powered by Google Gemma 4 (
                       +---------------------------------------+
                       |     Unified Cyber Command Center      |
                       |   (Dual-Column Desktop View / Mobile) |
+                      +-------------------+-------------------+
+                                          | (Reuses In-Memory Phase 1 & Phase 2;
+                                          |  Zero Extra LLM Inference Calls)
+                                          v
+                      +---------------------------------------+
+                      |     Phase 3: SHILD Smart Reporter     |
+                      |  POST /api/smart-report               |
+                      |  POST /api/smart-report/pdf           |
+                      |                                       |
+                      | * 5-Section Evidence Dossier          |
+                      | * Verbatim UTF-8 + SHA-256 Integrity  |
+                      | * Defanged Threat Indicators          |
+                      | * Verified Regional Reporting Guide   |
+                      | * Ephemeral PDF / Print / Copy Export |
                       +---------------------------------------+
 ```
 
-### Dual-Pipeline Workflow:
-1. **Pipeline 1 — Core Scam Analysis (`POST /api/analyze`):**  
+### Multi-Phase Pipeline Workflow:
+1. **Phase 1 — Core Scam Analysis (`POST /api/analyze`):**  
    Evaluates the message against cybersecurity threat models to extract risk ratings, red flags, underlying psychological manipulation tactics (urgency, authority, scarcity, fear), and defensive action checklists.
-2. **Pipeline 2 — Multilingual Language Intelligence (`POST /api/language-intel`):**  
+2. **Phase 2 — Multilingual Language Intelligence (`POST /api/language-intel`):**  
    Runs in parallel with failure isolation. It detects the language/dialect, generates a faithful forensic English translation, verifies entity preservation, and explains dialectal threat phrasing.
 3. **Cross-Layer Discrepancy Check:**  
-   If Pipeline 1 assigns a "Low Risk" rating to an unfamiliar language message, but Pipeline 2 uncovers coercive phrasing or high-pressure dialect markers, SHILD AI flags a cross-layer discrepancy alert to prevent deceptive false-negative classifications.
+   If Phase 1 assigns a "Low Risk" rating to an unfamiliar language message, but Phase 2 uncovers coercive phrasing or high-pressure dialect markers, SHILD AI flags a cross-layer discrepancy alert to prevent deceptive false-negative classifications.
+4. **Phase 3 — SHILD Smart Reporter (`POST /api/smart-report` & `POST /api/smart-report/pdf`):**  
+   Runs purely in transient memory by reusing active Phase 1 and Phase 2 results already held in frontend state—making **zero extra LLM calls**—to organize cryptographic evidence, defang extracted indicators, attach verified regional reporting procedures, and export white-paper PDF/print dossiers on user demand.
 
 ---
 
@@ -80,7 +96,18 @@ SHILD AI operates as a dual-pipeline analysis system powered by Google Gemma 4 (
 - **Cross-Lingual Threat Phrasing:** Isolates high-risk phrases, provides English equivalents, and explains the deceptive psychology behind each phrase.
 - **Native English Optimization:** When input is identified as native English, redundant translation cards are omitted cleanly to present a streamlined single-column forensic breakdown.
 
-### 3. Deterministic Entity Integrity Validation (`entity_validator.py`)
+### 3. Phase 3 — SHILD Smart Reporter
+- **5-Section Forensic Evidence Dossier:** Enforces strict structural separation across five distinct sections:
+  1. *Original Evidence & Cryptographic Verification:* Preserves the 100% verbatim UTF-8 input message (never trimmed, normalized, translated, or defanged) alongside its exact SHA-256 hex fingerprint, delivery channel, and UTC capture timestamp.
+  2. *Extracted Technical Indicators:* Deterministic extraction of defanged URLs (`hxxp://` / `hxxps://`), phone numbers, email addresses, monetary amounts, OTPs/verification codes, and transaction IDs.
+  3. *AI Triage Assessment:* Summarizes Phase 1 findings and optional Phase 2 multilingual translation with an explicit non-forensic triage classification note.
+  4. *Voluntary User Context:* Captures optional financial loss declaration, incident date/time, and bounded notes clearly labeled as unverified user input.
+  5. *Verified Regional Reporting Guidance:* Static, hardcoded official reporting steps tailored by jurisdiction.
+- **Static Allowlisted Reporting Directory:** Provides verified official guidance for **India** (`cybercrime.gov.in`, National Cybercrime Helpline `1930`, and DoT Sanchar Saathi Chakshu Portal `sancharsaathi.gov.in/sfc`), the **United States** (FBI IC3 `ic3.gov`, FTC `reportfraud.ftc.gov`, and carrier spam shortcode `7726`), and an explicit unverified-region fallback advising direct contact with national authorities or financial providers.
+- **Ephemeral PDF, Print & Text Export:** Generates clean white-paper PDFs completely in memory (`io.BytesIO`) via `fpdf2` with automatic system Unicode font probing (supporting Hindi Devanagari, Hinglish, and the `₹` symbol) and an honest fallback disclosure when Unicode fonts are unavailable; pairs with a crisp 2-page browser `@media print` stylesheet and one-click plain-text clipboard export.
+- **User-Controlled Safety Boundary:** Smart Reporter is strictly user-initiated and user-controlled. It **never** automatically submits complaints to external websites or portals, **never** sends emails or SMS, **never** stores user data on disk or in a database, and **never** claims or implies that a complaint has been officially filed.
+
+### 4. Deterministic Entity Integrity Validation (`entity_validator.py`)
 LLM translations can occasionally alter or drop critical security artifacts. SHILD AI introduces a conservative, deterministic validation engine that inspects text before and after translation:
 - **Monitored Entity Types:**
   - **URLs & Domains:** Phishing links, IP addresses, subdomains, and tracking parameters.
@@ -122,9 +149,10 @@ SHILD AI is engineered using native web standards and a stateless, modular Pytho
 | **AI Inference** | Google GenAI SDK (`google-genai>=1.0.0,<2.0.0`), Gemma 4 (`gemma-4-26b-a4b-it`) | MoE semantic reasoning, structured threat extraction, and multilingual deconstruction |
 | **Validation & Schemas** | Pydantic 2 (`pydantic>=2.0`) | Schema enforcement for API request/response validation |
 | **Entity Engine** | Python Standard Library (`re`, `enum`, `typing`) | Deterministic regex extraction and entity preservation verification |
+| **PDF & Evidence Export** | `fpdf2 (>=2.8.8,<3.0.0)`, `hashlib` | In-memory white-paper PDF generation (`io.BytesIO`) and SHA-256 evidence fingerprinting |
 | **Config & Secrets** | `python-dotenv>=1.0.0,<2.0.0` | Local environment variable management (`.env`) |
-| **Frontend** | HTML5, Vanilla JavaScript (ES6+), Modern CSS3 | Responsive Cyber Command Center UI (zero npm, zero React, zero build steps) |
-| **Persistence** | None (Stateless In-Memory) | Messages are processed ephemerally; no database or SQLite storage is used |
+| **Frontend** | HTML5, Vanilla JavaScript (ES6+), Modern CSS3 | Responsive Cyber Command Center UI & `@media print` dossier stylesheet (zero npm, zero build steps) |
+| **Persistence** | None (Stateless In-Memory) | Messages and evidence dossiers are processed ephemerally; no database or disk storage is used |
 
 ---
 
@@ -203,21 +231,25 @@ http://127.0.0.1:5000
 SHILD AI enforces a multi-tier verification process:
 
 ### 1. Automated Test Suites
-- **Backend Unit & Schema Tests (`unittest`):**  
-  96 tests covering entity extraction, regex edge cases, Pydantic schemas, language detection handling, API error descriptors, and bounded retry mechanics.
+- **124 Python Backend Unit & API Tests (`unittest`):**  
+  Comprehensive coverage across entity extraction (`test_entity_validator.py`: 60 tests), language intelligence schemas and API error descriptors (`test_language_intel_api.py`: 36 tests), and Smart Reporter SHA-256 integrity, indicator defanging, regional allowlists, in-memory PDF generation, and endpoint validation (`test_smart_reporter.py`: 28 tests).
   ```bash
-  python -m unittest test_entity_validator.py test_language_intel_api.py
+  python -m unittest test_entity_validator.py test_language_intel_api.py test_smart_reporter.py
   ```
-- **Frontend Direct Execution Suite (`JavaScriptCore`):**  
-  76 browser-free DOM tests validating channel switching, input sanitization, error rendering, English card single-column display, and discrepancy notifications.
+- **Frontend JavaScriptCore Tests (`JavaScriptCore`):**  
+  `76` core Command Center tests validating channel switching, input sanitization, error rendering, English card display, and cross-layer discrepancy notices, plus `32` Smart Reporter DOM tests (`test_smart_reporter.js`) validating dossier lifecycle, region switching, Phase 2 null/error resilience, strict `textContent` XSS escaping, sidebar navigation, and copy/print exports.
+  ```bash
+  /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc test_smart_reporter.js
+  ```
 - **Syntax Compilation:**  
   All Python modules pass syntax checks via `py_compile`:
   ```bash
-  python -m py_compile app.py entity_validator.py language_intel_schemas.py language_intel_service.py test_entity_validator.py test_language_intel_api.py
+  python -m py_compile app.py entity_validator.py language_intel_schemas.py language_intel_service.py smart_reporter.py test_entity_validator.py test_language_intel_api.py test_smart_reporter.py
   ```
 
-### 2. Manual Synthetic Scenario Testing
-- Evaluated against a rigorous 13-scenario test matrix consisting of:
+### 2. Live Browser End-to-End & Scenario Verification
+- **Live End-to-End Verification Across Phases 1, 2, and 3:** Verified against the local Flask server (`http://127.0.0.1:5000`), including live Gemma 4 analysis, multilingual translation, Smart Reporter dossier compilation, live PDF download with Unicode `₹`/Devanagari glyph support, and clean 2-page Chrome print preview (`@media print`).
+- **Manual Synthetic Scenario Matrix (13 Scenarios):**
   - **6 Legitimate Baseline Messages:** Verifying low false-positive behavior on authentic transaction receipts, standard login OTPs, automated delivery updates, and routine appointment reminders.
   - **7 Synthetic Scam Scenarios:** Deconstructing sophisticated social engineering attacks across SMS, WhatsApp, Email, and Other channels spanning English, Hinglish, Devanagari Hindi, and Spanish (smishing lures, task scams, executive BEC fraud, UPI account suspensions, and crypto advance-fee pretexts).
 - **Testing Integrity Note:** Automated tests verify code logic, schema integrity, and error boundaries; they do not represent statistical guarantees of detection accuracy against all novel real-world social engineering variants.
@@ -231,7 +263,7 @@ SHILD AI was designed with a defensive, privacy-first posture:
 1. **Zero Link Traversal:**  
    URLs contained in messages are treated as hostile artifacts. SHILD AI analyzes domain strings and query structures lexically and semantically—it never executes HTTP requests, downloads payloads, or resolves DNS against suspect URLs.
 2. **Ephemeral In-Memory Processing:**  
-   Message payloads are evaluated in transient memory and discarded immediately following response serialization. No user input or forensic output is stored in a database, cookie, or local file.
+   Message payloads and Smart Reporter dossiers are evaluated in transient memory and discarded immediately following response serialization. No user input, forensic output, or generated PDF is stored in a database, cookie, or local file.
 3. **Strict DOM Text Sanitization:**  
    All dynamic content rendered in the frontend uses safe DOM APIs (`textContent`, `createElement`) to prevent Cross-Site Scripting (XSS) from malicious message payloads.
 4. **Prompt Injection Guardrails:**  
@@ -261,11 +293,9 @@ As an early-stage hackathon prototype, SHILD AI operates under explicit technica
 
 The SHILD AI interface displays planned capability slots for future development:
 
-- **Smart Reporter (Planned):**  
-  Automated generation of formal evidentiary incident dossiers formatted for carrier reporting (shortcode `7726`), the FBI Internet Crime Complaint Center (IC3), and the Federal Trade Commission (FTC).
 - **Scam Simulation Lab (Planned):**  
   An interactive, gamified sandbox allowing users to test their cognitive defense skills against synthetic, safe adversarial scam scenarios.
-- **Offline / Local Model Acceleration:**  
+- **Offline / Local Model Acceleration (Planned):**  
   Support for running quantized Gemma 4 weights locally via llama.cpp or Ollama to enable air-gapped forensic analysis without internet connectivity.
 
 ---
