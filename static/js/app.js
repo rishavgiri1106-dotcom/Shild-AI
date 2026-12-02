@@ -159,6 +159,50 @@ document.addEventListener("DOMContentLoaded", () => {
     btnPrintReport: document.getElementById("btn-print-report"),
     btnCopyReport: document.getElementById("btn-copy-report"),
     btnCopyReportText: document.getElementById("btn-copy-report-text"),
+
+    // Scam Simulation Lab (Phase 4)
+    navLinkSimulation: document.getElementById("nav-link-simulation"),
+    simDifficultySelect: document.getElementById("sim-difficulty-select"),
+    simCategorySelect: document.getElementById("sim-category-select"),
+    btnSimStart: document.getElementById("btn-sim-start"),
+    simIntroCard: document.getElementById("sim-intro-card"),
+    simWorkspace: document.getElementById("sim-workspace"),
+    simProgressText: document.getElementById("sim-progress-text"),
+    simModeBadge: document.getElementById("sim-mode-badge"),
+    simScenarioMeta: document.getElementById("sim-scenario-meta"),
+    simRunningScore: document.getElementById("sim-running-score"),
+    simProgressBarFill: document.getElementById("sim-progress-bar-fill"),
+    simCardChannel: document.getElementById("sim-card-channel"),
+    simCardTimestamp: document.getElementById("sim-card-timestamp"),
+    simCardSender: document.getElementById("sim-card-sender"),
+    simCardMessage: document.getElementById("sim-card-message"),
+    simAssessmentCard: document.getElementById("sim-assessment-card"),
+    simVerdictButtons: document.querySelectorAll(".sim-verdict-btn"),
+    simCluesList: document.getElementById("sim-clues-list"),
+    simValidationError: document.getElementById("sim-validation-error"),
+    btnSimSubmit: document.getElementById("btn-sim-submit"),
+    simRevealCard: document.getElementById("sim-reveal-card"),
+    simRevealBanner: document.getElementById("sim-reveal-banner"),
+    simRevealStatusTitle: document.getElementById("sim-reveal-status-title"),
+    simRevealVerdictCompare: document.getElementById("sim-reveal-verdict-compare"),
+    simRevealPoints: document.getElementById("sim-reveal-points"),
+    simRevealBreakdown: document.getElementById("sim-reveal-breakdown"),
+    simRevealSummary: document.getElementById("sim-reveal-summary"),
+    simRevealClues: document.getElementById("sim-reveal-clues"),
+    simRevealTactics: document.getElementById("sim-reveal-tactics"),
+    simRevealRedflags: document.getElementById("sim-reveal-redflags"),
+    simRevealSafeAction: document.getElementById("sim-reveal-safe-action"),
+    btnSimNext: document.getElementById("btn-sim-next"),
+    btnSimNextText: document.getElementById("btn-sim-next-text"),
+    simSummaryCard: document.getElementById("sim-summary-card"),
+    simSummaryScore: document.getElementById("sim-summary-score"),
+    simSummaryPct: document.getElementById("sim-summary-pct"),
+    simSummaryThreatRate: document.getElementById("sim-summary-threat-rate"),
+    simSummaryLegitRate: document.getElementById("sim-summary-legit-rate"),
+    simSummaryCategories: document.getElementById("sim-summary-categories"),
+    simSummaryReviewList: document.getElementById("sim-summary-review-list"),
+    btnSimRetryMissed: document.getElementById("btn-sim-retry-missed"),
+    btnSimRestart: document.getElementById("btn-sim-restart"),
   };
 
   // -------------------------------------------------------------------------
@@ -199,9 +243,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const titles = {
       overview: "Command Center Overview",
       analyzer: "AI Scam Analyzer",
-      language: "Language Intelligence (Preview)",
-      reporter: "Smart Reporter (Preview)",
-      simulation: "Scam Simulation Lab (Preview)"
+      language: "Language Intelligence",
+      reporter: "Smart Reporter",
+      simulation: "Scam Simulation Lab"
     };
     if (elements.breadcrumbActive) {
       elements.breadcrumbActive.textContent = titles[viewName] || "Command Center";
@@ -2649,6 +2693,421 @@ document.addEventListener("DOMContentLoaded", () => {
         handleGenerateSmartReport();
       }
     });
+  }
+
+  // -------------------------------------------------------------------------
+  // Phase 4: Scam Simulation Lab (100% Isolated Client-Side Training State)
+  // -------------------------------------------------------------------------
+  const simulationState = {
+    difficulty: "beginner",
+    category: "all",
+    scenarios: [],
+    currentIndex: 0,
+    selectedVerdict: "",
+    selectedClueIds: [],
+    attempts: [],
+    isRetryMode: false,
+    hasSubmittedCurrent: false,
+    isActive: false
+  };
+
+  function getSimEngine() {
+    return window.SHILD_SIMULATION_SCENARIOS || null;
+  }
+
+  function formatVerdictLabel(verdict) {
+    if (verdict === "legitimate") return "Legitimate";
+    if (verdict === "suspicious") return "Suspicious";
+    if (verdict === "scam") return "Scam";
+    return "Unknown";
+  }
+
+  function formatDifficultyLabel(diff) {
+    if (!diff) return "Beginner";
+    return diff.charAt(0).toUpperCase() + diff.slice(1);
+  }
+
+  function clearSimNode(el) {
+    if (!el) return;
+    el.textContent = "";
+  }
+
+  function startSimulationSession(customScenarios = null, retryMode = false) {
+    const engine = getSimEngine();
+    if (!engine) return;
+
+    const diff = elements.simDifficultySelect ? elements.simDifficultySelect.value : "beginner";
+    const cat = elements.simCategorySelect ? elements.simCategorySelect.value : "all";
+
+    const chosen = Array.isArray(customScenarios) && customScenarios.length > 0
+      ? customScenarios.slice()
+      : engine.selectSessionScenarios(diff, cat);
+
+    if (!chosen || chosen.length === 0) return;
+
+    simulationState.difficulty = diff;
+    simulationState.category = cat;
+    simulationState.scenarios = chosen;
+    simulationState.currentIndex = 0;
+    simulationState.selectedVerdict = "";
+    simulationState.selectedClueIds = [];
+    simulationState.attempts = [];
+    simulationState.isRetryMode = Boolean(retryMode);
+    simulationState.hasSubmittedCurrent = false;
+    simulationState.isActive = true;
+
+    if (elements.simIntroCard) elements.simIntroCard.style.display = "none";
+    if (elements.simSummaryCard) elements.simSummaryCard.style.display = "none";
+    if (elements.simWorkspace) elements.simWorkspace.style.display = "block";
+    if (elements.simModeBadge) {
+      elements.simModeBadge.style.display = simulationState.isRetryMode ? "inline-block" : "none";
+    }
+
+    renderCurrentSimulationScenario();
+  }
+
+  function updateVerdictSelectionUI(verdict) {
+    simulationState.selectedVerdict = verdict;
+    if (elements.simVerdictButtons) {
+      elements.simVerdictButtons.forEach(btn => {
+        const isMatch = btn.dataset.verdict === verdict;
+        if (isMatch) {
+          btn.classList.add("selected");
+          btn.setAttribute("aria-pressed", "true");
+        } else {
+          btn.classList.remove("selected");
+          btn.setAttribute("aria-pressed", "false");
+        }
+      });
+    }
+    if (elements.simValidationError) {
+      elements.simValidationError.style.display = "none";
+      elements.simValidationError.textContent = "";
+    }
+  }
+
+  function renderCurrentSimulationScenario() {
+    const scenario = simulationState.scenarios[simulationState.currentIndex];
+    if (!scenario) return;
+
+    const total = simulationState.scenarios.length;
+    const currentNum = simulationState.currentIndex + 1;
+    const runningPts = simulationState.attempts.reduce((sum, a) => sum + (a.totalScore || 0), 0);
+
+    simulationState.selectedVerdict = "";
+    simulationState.selectedClueIds = [];
+    simulationState.hasSubmittedCurrent = false;
+    updateVerdictSelectionUI("");
+
+    if (elements.simProgressText) {
+      elements.simProgressText.textContent = `Scenario ${currentNum} of ${total}`;
+    }
+    if (elements.simScenarioMeta) {
+      elements.simScenarioMeta.textContent =
+        `${formatDifficultyLabel(scenario.difficulty)} • ${scenario.categoryLabel}`;
+    }
+    if (elements.simRunningScore) {
+      elements.simRunningScore.textContent = `Score: ${runningPts} pts`;
+    }
+    if (elements.simProgressBarFill) {
+      const pct = total > 0 ? Math.round(((currentNum - 1) / total) * 100) : 0;
+      elements.simProgressBarFill.style.width = `${pct}%`;
+    }
+
+    // Populate Channel Device Card safely via textContent
+    if (elements.simCardChannel) elements.simCardChannel.textContent = scenario.channel || "SMS";
+    if (elements.simCardTimestamp) elements.simCardTimestamp.textContent = scenario.timestamp || "";
+    if (elements.simCardSender) elements.simCardSender.textContent = scenario.sender || "Unknown";
+    if (elements.simCardMessage) elements.simCardMessage.textContent = scenario.message || "";
+
+    // Render Clue Checkboxes safely via createElement + textContent
+    if (elements.simCluesList) {
+      clearSimNode(elements.simCluesList);
+      const clues = Array.isArray(scenario.clues) ? scenario.clues : [];
+      clues.forEach(clue => {
+        const label = document.createElement("label");
+        label.className = "sim-clue-label";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.className = "sim-clue-checkbox";
+        checkbox.value = clue.id;
+        checkbox.addEventListener("change", () => {
+          if (checkbox.checked) {
+            if (!simulationState.selectedClueIds.includes(clue.id)) {
+              simulationState.selectedClueIds.push(clue.id);
+            }
+          } else {
+            simulationState.selectedClueIds = simulationState.selectedClueIds.filter(id => id !== clue.id);
+          }
+        });
+
+        const textSpan = document.createElement("span");
+        textSpan.textContent = clue.text;
+
+        label.appendChild(checkbox);
+        label.appendChild(textSpan);
+        elements.simCluesList.appendChild(label);
+      });
+    }
+
+    if (elements.simAssessmentCard) elements.simAssessmentCard.style.display = "block";
+    if (elements.simRevealCard) elements.simRevealCard.style.display = "none";
+    if (elements.simValidationError) {
+      elements.simValidationError.style.display = "none";
+      elements.simValidationError.textContent = "";
+    }
+  }
+
+  function handleSimulationSubmit() {
+    if (simulationState.hasSubmittedCurrent) return;
+    const engine = getSimEngine();
+    const scenario = simulationState.scenarios[simulationState.currentIndex];
+    if (!engine || !scenario) return;
+
+    if (!simulationState.selectedVerdict) {
+      if (elements.simValidationError) {
+        elements.simValidationError.textContent =
+          "Please select a classification (Legitimate, Suspicious, or Scam) before submitting.";
+        elements.simValidationError.style.display = "block";
+      }
+      return;
+    }
+
+    const result = engine.evaluateSimulationAttempt(
+      scenario,
+      simulationState.selectedVerdict,
+      simulationState.selectedClueIds
+    );
+    simulationState.attempts.push(result);
+    simulationState.hasSubmittedCurrent = true;
+
+    const totalPts = simulationState.attempts.reduce((sum, a) => sum + (a.totalScore || 0), 0);
+    if (elements.simRunningScore) {
+      elements.simRunningScore.textContent = `Score: ${totalPts} pts`;
+    }
+    if (elements.simProgressBarFill) {
+      const pct = Math.round(((simulationState.currentIndex + 1) / simulationState.scenarios.length) * 100);
+      elements.simProgressBarFill.style.width = `${pct}%`;
+    }
+
+    renderSimulationReveal(result);
+  }
+
+  function renderSimulationReveal(result) {
+    if (elements.simAssessmentCard) elements.simAssessmentCard.style.display = "none";
+    if (elements.simRevealCard) elements.simRevealCard.style.display = "block";
+
+    if (elements.simRevealBanner) {
+      elements.simRevealBanner.className = "sim-reveal-banner";
+      if (result.isExactVerdict) {
+        elements.simRevealBanner.classList.add("sim-banner-exact");
+      } else if (result.isPartialVerdict) {
+        elements.simRevealBanner.classList.add("sim-banner-partial");
+      } else {
+        elements.simRevealBanner.classList.add("sim-banner-miss");
+      }
+    }
+
+    if (elements.simRevealStatusTitle) {
+      if (result.isExactVerdict) {
+        elements.simRevealStatusTitle.textContent = "Exact Classification Match";
+      } else if (result.isPartialVerdict) {
+        elements.simRevealStatusTitle.textContent = "Partial Credit (Adjacent Risk Tier)";
+      } else {
+        elements.simRevealStatusTitle.textContent = "Classification Mismatch";
+      }
+    }
+
+    if (elements.simRevealVerdictCompare) {
+      elements.simRevealVerdictCompare.textContent =
+        `Your Verdict: ${formatVerdictLabel(result.userVerdict)} | Correct Verdict: ${formatVerdictLabel(result.correctVerdict)}`;
+    }
+
+    if (elements.simRevealPoints) {
+      elements.simRevealPoints.textContent = `${result.totalScore} / ${result.maxScore}`;
+    }
+    if (elements.simRevealBreakdown) {
+      elements.simRevealBreakdown.textContent =
+        `Verdict: ${result.verdictScore}/60 + Clues: ${result.clueScore}/40`;
+    }
+
+    const exp = result.explanation || {};
+    if (elements.simRevealSummary) {
+      elements.simRevealSummary.textContent = exp.summary || "";
+    }
+
+    if (elements.simRevealClues) {
+      clearSimNode(elements.simRevealClues);
+      (result.clueBreakdown || []).forEach(item => {
+        const row = document.createElement("div");
+        row.className = "sim-reveal-clue-item";
+        if (item.isCorrect && item.wasSelected) {
+          row.classList.add("clue-good");
+        } else if (!item.isCorrect && item.wasSelected) {
+          row.classList.add("clue-bad");
+        }
+
+        const txt = document.createElement("span");
+        const prefix = item.isCorrect ? "[Valid Indicator] " : "[Distractor] ";
+        txt.textContent = prefix + item.text;
+
+        const delta = document.createElement("span");
+        delta.className = "sim-clue-delta";
+        if (item.wasSelected) {
+          delta.textContent = item.pointsDelta >= 0 ? `+${item.pointsDelta} pts` : `${item.pointsDelta} pts`;
+        } else {
+          delta.textContent = item.isCorrect ? "Missed (+0)" : "Avoided (+0)";
+        }
+
+        row.appendChild(txt);
+        row.appendChild(delta);
+        elements.simRevealClues.appendChild(row);
+      });
+    }
+
+    if (elements.simRevealTactics) {
+      clearSimNode(elements.simRevealTactics);
+      (exp.tactics || []).forEach(t => {
+        const li = document.createElement("li");
+        li.textContent = t;
+        elements.simRevealTactics.appendChild(li);
+      });
+    }
+
+    if (elements.simRevealRedflags) {
+      clearSimNode(elements.simRevealRedflags);
+      (exp.redFlags || []).forEach(rf => {
+        const li = document.createElement("li");
+        li.textContent = rf;
+        elements.simRevealRedflags.appendChild(li);
+      });
+    }
+
+    if (elements.simRevealSafeAction) {
+      elements.simRevealSafeAction.textContent = exp.safeAction || "";
+    }
+
+    if (elements.btnSimNextText) {
+      const isLast = simulationState.currentIndex + 1 >= simulationState.scenarios.length;
+      elements.btnSimNextText.textContent = isLast ? "View Session Summary" : "Next Scenario";
+    }
+  }
+
+  function handleSimulationNext() {
+    if (simulationState.currentIndex + 1 < simulationState.scenarios.length) {
+      simulationState.currentIndex++;
+      renderCurrentSimulationScenario();
+    } else {
+      renderSimulationSummary();
+    }
+  }
+
+  function renderSimulationSummary() {
+    const engine = getSimEngine();
+    if (!engine) return;
+
+    const summary = engine.computeSessionSummary(simulationState.attempts);
+    if (elements.simWorkspace) elements.simWorkspace.style.display = "none";
+    if (elements.simSummaryCard) elements.simSummaryCard.style.display = "block";
+
+    if (elements.simSummaryScore) {
+      elements.simSummaryScore.textContent = `${summary.totalPoints} / ${summary.maxPoints}`;
+    }
+    if (elements.simSummaryPct) {
+      elements.simSummaryPct.textContent = `${summary.percentage}%`;
+    }
+    if (elements.simSummaryThreatRate) {
+      elements.simSummaryThreatRate.textContent =
+        summary.threatCatchRate !== null ? `${summary.threatCatchRate}%` : "N/A";
+    }
+    if (elements.simSummaryLegitRate) {
+      elements.simSummaryLegitRate.textContent =
+        summary.legitimateAccuracy !== null ? `${summary.legitimateAccuracy}%` : "N/A";
+    }
+
+    if (elements.simSummaryCategories) {
+      clearSimNode(elements.simSummaryCategories);
+      Object.values(summary.categoryBreakdown || {}).forEach(cb => {
+        const box = document.createElement("div");
+        box.className = "sim-cat-stat";
+        const title = document.createElement("strong");
+        title.style.display = "block";
+        title.textContent = cb.categoryLabel;
+        const stat = document.createElement("span");
+        stat.textContent = `${cb.totalPoints}/${cb.maxPoints} pts (${cb.percentage}%) • ${cb.exactMatches}/${cb.attempts} exact`;
+        box.appendChild(title);
+        box.appendChild(stat);
+        elements.simSummaryCategories.appendChild(box);
+      });
+    }
+
+    if (elements.simSummaryReviewList) {
+      clearSimNode(elements.simSummaryReviewList);
+      simulationState.attempts.forEach((att, idx) => {
+        const row = document.createElement("div");
+        row.className = "sim-review-row";
+
+        const left = document.createElement("span");
+        left.textContent =
+          `#${idx + 1} [${att.categoryLabel}] Your Verdict: ${formatVerdictLabel(att.userVerdict)} | Correct: ${formatVerdictLabel(att.correctVerdict)}`;
+
+        const right = document.createElement("strong");
+        right.textContent = `${att.totalScore} / 100 pts`;
+
+        row.appendChild(left);
+        row.appendChild(right);
+        elements.simSummaryReviewList.appendChild(row);
+      });
+    }
+
+    if (elements.btnSimRetryMissed) {
+      const missedCount = (summary.missedScenarioIds || []).length;
+      elements.btnSimRetryMissed.disabled = missedCount === 0;
+      const btnTextSpan = elements.btnSimRetryMissed.querySelector("span");
+      if (btnTextSpan) {
+        btnTextSpan.textContent = missedCount > 0
+          ? `Retry Missed Scenarios (${missedCount})`
+          : "No Missed Scenarios";
+      }
+    }
+  }
+
+  function handleRetryMissedScenarios() {
+    const engine = getSimEngine();
+    if (!engine) return;
+    const summary = engine.computeSessionSummary(simulationState.attempts);
+    const missedIds = new Set(summary.missedScenarioIds || []);
+    const missedScenarios = simulationState.scenarios.filter(s => missedIds.has(s.id));
+    if (missedScenarios.length > 0) {
+      startSimulationSession(missedScenarios, true);
+    }
+  }
+
+  // Bind Phase 4 Simulation Lab Events
+  if (elements.btnSimStart) {
+    elements.btnSimStart.addEventListener("click", () => startSimulationSession(null, false));
+  }
+  if (elements.simVerdictButtons) {
+    elements.simVerdictButtons.forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (!simulationState.hasSubmittedCurrent) {
+          updateVerdictSelectionUI(btn.dataset.verdict || "");
+        }
+      });
+    });
+  }
+  if (elements.btnSimSubmit) {
+    elements.btnSimSubmit.addEventListener("click", handleSimulationSubmit);
+  }
+  if (elements.btnSimNext) {
+    elements.btnSimNext.addEventListener("click", handleSimulationNext);
+  }
+  if (elements.btnSimRetryMissed) {
+    elements.btnSimRetryMissed.addEventListener("click", handleRetryMissedScenarios);
+  }
+  if (elements.btnSimRestart) {
+    elements.btnSimRestart.addEventListener("click", () => startSimulationSession(null, false));
   }
 
   // -------------------------------------------------------------------------
