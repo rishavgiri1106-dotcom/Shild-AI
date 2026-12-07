@@ -837,6 +837,153 @@ class TestBoundedRetriesAndTimeBudget(unittest.TestCase):
         self.assertEqual(resp.status, ProcessingStatus.ERROR)
         self.assertEqual(resp.error.code, "EMPTY_MODEL_RESPONSE")
 
+    @patch("google.genai.Client")
+    def test_three_attempt_failover_sequence_primary_to_secondary(self, mock_client_cls):
+        """Verify 3-attempt failover sequence: gemma-4 -> gemini-3.5-flash-lite -> gemini-flash-latest."""
+        models_called = []
+        configs_called = []
+        valid_payload = json.dumps({
+            "detected_language": "Spanish",
+            "language_code": "es",
+            "confidence": "High",
+            "is_english": False,
+            "requires_translation": True,
+            "translated_text": "Urgent: Your bank account was suspended.",
+            "suspicious_phrases": [],
+            "warnings": []
+        })
+
+        def side_effect(*args, **kwargs):
+            models_called.append(kwargs.get("model"))
+            configs_called.append(kwargs.get("config"))
+            if len(models_called) == 1:
+                raise Exception("503 UNAVAILABLE")
+            if len(models_called) == 2:
+                raise Exception("429 RESOURCE_EXHAUSTED")
+            return MockModelResponse(valid_payload)
+
+        mock_instance = MagicMock()
+        mock_instance.models.generate_content.side_effect = side_effect
+        mock_client_cls.return_value = mock_instance
+
+        with patch("time.sleep") as mock_sleep:
+            resp, code = run_language_intelligence(
+                "URGENTE: Su cuenta bancaria ha sido suspendida.",
+                SupportedChannel.SMS,
+                api_key="test-dummy-key"
+            )
+
+        self.assertEqual(code, 200)
+        self.assertEqual(resp.status, ProcessingStatus.SUCCESS)
+        self.assertEqual(models_called, ["gemma-4-26b-a4b-it", "gemini-3.5-flash-lite", "gemini-flash-latest"])
+        self.assertEqual(mock_sleep.call_count, 2)
+        self.assertIsNone(configs_called[1].thinking_config)
+        self.assertIsNone(configs_called[2].thinking_config)
+
+    @patch("google.genai.Client")
+    def test_secondary_model_not_used_when_primary_fallback_recovers(self, mock_client_cls):
+        """Verify secondary fallback is skipped when Attempt 2 (gemini-3.5-flash-lite) succeeds."""
+        models_called = []
+        valid_payload = json.dumps({
+            "detected_language": "Spanish",
+            "language_code": "es",
+            "confidence": "High",
+            "is_english": False,
+            "requires_translation": True,
+            "translated_text": "Your bank account was suspended.",
+            "suspicious_phrases": [],
+            "warnings": []
+        })
+
+        def side_effect(*args, **kwargs):
+            models_called.append(kwargs.get("model"))
+            if len(models_called) == 1:
+                raise Exception("503 UNAVAILABLE")
+            return MockModelResponse(valid_payload)
+
+        mock_instance = MagicMock()
+        mock_instance.models.generate_content.side_effect = side_effect
+        mock_client_cls.return_value = mock_instance
+
+        with patch("time.sleep"):
+            resp, code = run_language_intelligence(
+                "Su cuenta bancaria ha sido suspendida.",
+                SupportedChannel.SMS,
+                api_key="test-dummy-key"
+            )
+
+        self.assertEqual(code, 200)
+        self.assertEqual(resp.status, ProcessingStatus.SUCCESS)
+        self.assertEqual(models_called, ["gemma-4-26b-a4b-it", "gemini-3.5-flash-lite"])
+
+    @patch("google.genai.Client")
+    def test_non_transient_error_does_not_trigger_failover(self, mock_client_cls):
+        """Verify non-transient errors (e.g. 401 Unauthorized) fail immediately without model failover."""
+        models_called = []
+
+        def side_effect(*args, **kwargs):
+            models_called.append(kwargs.get("model"))
+            raise Exception("401 Unauthorized: Invalid API key")
+
+        mock_instance = MagicMock()
+        mock_instance.models.generate_content.side_effect = side_effect
+        mock_client_cls.return_value = mock_instance
+
+        with patch("time.sleep") as mock_sleep:
+            resp, code = run_language_intelligence("Hello", SupportedChannel.SMS, api_key="test-dummy-key")
+
+        self.assertEqual(code, 401)
+        self.assertEqual(resp.error.code, "INVALID_API_KEY")
+        self.assertEqual(models_called, ["gemma-4-26b-a4b-it"])
+        self.assertEqual(mock_sleep.call_count, 0)
+
+    @patch("google.genai.Client")
+    def test_model_not_found_reports_active_model(self, mock_client_cls):
+        """Verify MODEL_NOT_FOUND reports active_model (gemini-3.5-flash-lite) rather than original model_id."""
+        models_called = []
+
+        def side_effect(*args, **kwargs):
+            models_called.append(kwargs.get("model"))
+            if len(models_called) == 1:
+                raise Exception("503 UNAVAILABLE")
+            raise Exception("404 NOT_FOUND: model unavailable")
+
+        mock_instance = MagicMock()
+        mock_instance.models.generate_content.side_effect = side_effect
+        mock_client_cls.return_value = mock_instance
+
+        with patch("time.sleep"):
+            resp, code = run_language_intelligence("Hello", SupportedChannel.SMS, api_key="test-dummy-key")
+
+        self.assertEqual(code, 404)
+        self.assertEqual(resp.error.code, "MODEL_NOT_FOUND")
+        self.assertIn("gemini-3.5-flash-lite", resp.error.message)
+        self.assertNotIn("gemma-4-26b-a4b-it", resp.error.message)
+
+    @patch("google.genai.Client")
+    def test_production_failover_respects_total_time_budget(self, mock_client_cls):
+        """Verify 3-attempt production failover aborts Attempt 3 when remaining budget < 25s."""
+        models_called = []
+
+        def side_effect(*args, **kwargs):
+            models_called.append(kwargs.get("model"))
+            raise Exception("503 UNAVAILABLE")
+
+        mock_instance = MagicMock()
+        mock_instance.models.generate_content.side_effect = side_effect
+        mock_client_cls.return_value = mock_instance
+
+        # start=0.0, after attempt 1=22.0 (22+0.8+25 <= 95 -> retry), after attempt 2=72.0 (72+0.6+25 > 95 -> abort)
+        monotonic_times = [0.0, 22.0, 72.0, 72.0]
+        with patch("time.monotonic", side_effect=monotonic_times):
+            with patch("time.sleep") as mock_sleep:
+                resp, code = run_language_intelligence("Test", SupportedChannel.SMS, api_key="test-dummy-key")
+
+        self.assertEqual(code, 503)
+        self.assertEqual(resp.error.code, "UPSTREAM_ERROR")
+        self.assertEqual(models_called, ["gemma-4-26b-a4b-it", "gemini-3.5-flash-lite"])
+        self.assertEqual(mock_sleep.call_count, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

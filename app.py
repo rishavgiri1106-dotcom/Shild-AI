@@ -12,6 +12,7 @@ import sys
 import re
 import json
 import time
+import random
 import logging
 import warnings
 from typing import List, Optional
@@ -56,6 +57,7 @@ app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 
 # Security & Model Configuration
 GEMMA_MODEL_ID = os.getenv("GEMMA_MODEL", "gemma-4-26b-a4b-it")
+FALLBACK_MODEL_NAME = os.getenv("SHILD_FALLBACK_MODEL", "gemini-flash-latest")
 MAX_MESSAGE_LENGTH = 10000  # Prevent payload abuse
 ALLOWED_SOURCES = {"SMS", "WhatsApp", "Email", "Other"}
 
@@ -358,24 +360,36 @@ def analyze_message():
 
         # Bounded application-level retry loop with strict wall-clock time budget
         MAX_RETRIES = 3
-        INITIAL_BACKOFF = 1.5  # seconds
-        TIME_BUDGET = 60.0  # seconds (safely below client 75s timeout)
-        INSUFFICIENT_BUDGET_THRESHOLD = 45.0  # seconds
+        TIME_BUDGET = 80.0  # seconds (allows automatic failover retries within 105s client timeout)
+        next_attempt_timeout_sec = 25.0
         start_monotonic = time.monotonic()
+        active_model = GEMMA_MODEL_ID
         response = None
         last_error = None
 
         for attempt in range(1, MAX_RETRIES + 1):
+            attempt_timeout_sec = 22.0 if attempt == 1 else 25.0
             try:
-                logger.info(f"Gemma 4 inference attempt {attempt}/{MAX_RETRIES} for source={source}...")
+                logger.info(
+                    f"Inference attempt {attempt}/{MAX_RETRIES} | model={active_model} | "
+                    f"timeout={attempt_timeout_sec:.0f}s | source={source}..."
+                )
+                gen_config_kwargs = {
+                    "response_mime_type": "application/json",
+                    "temperature": 0.1,
+                    "max_output_tokens": 4096,
+                    "http_options": types.HttpOptions(
+                        timeout=int(attempt_timeout_sec * 1000),
+                        retry_options=retry_opts,
+                    ),
+                }
+                if "gemini-2.5" in active_model.lower():
+                    gen_config_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+
                 response = client.models.generate_content(
-                    model=GEMMA_MODEL_ID,
+                    model=active_model,
                     contents=full_prompt,
-                    config=types.GenerateContentConfig(
-                        response_mime_type="application/json",
-                        temperature=0.1,
-                        max_output_tokens=4096
-                    )
+                    config=types.GenerateContentConfig(**gen_config_kwargs)
                 )
                 if response and response.text:
                     break
@@ -383,30 +397,39 @@ def analyze_message():
                     logger.warning(f"Attempt {attempt}: Empty text response received, retrying...")
                     if attempt < MAX_RETRIES:
                         elapsed = time.monotonic() - start_monotonic
-                        backoff = INITIAL_BACKOFF * (2 ** (attempt - 1))
-                        if elapsed + backoff >= TIME_BUDGET or elapsed >= INSUFFICIENT_BUDGET_THRESHOLD:
+                        backoff = 0.5 + random.uniform(0.1, 0.3)
+                        if elapsed + backoff + next_attempt_timeout_sec > TIME_BUDGET:
                             logger.warning(
-                                f"Aborting retries: wall-clock budget reached ({elapsed:.1f}s elapsed, budget {TIME_BUDGET}s)."
+                                f"Aborting retries: insufficient remaining budget "
+                                f"({elapsed:.1f}s elapsed, backoff {backoff:.1f}s + {next_attempt_timeout_sec:.0f}s attempt > {TIME_BUDGET:.0f}s budget)."
                             )
                             break
                         time.sleep(backoff)
             except Exception as attempt_err:
                 last_error = attempt_err
                 err_msg = str(attempt_err)
+                err_lower = err_msg.lower()
                 is_transient = (
                     isinstance(attempt_err, ServerError)
-                    or any(code in err_msg.lower() for code in [
-                        "429", "500", "502", "503", "504", "internal", "timed out", "timeout", "handshake", "connection"
+                    or any(code in err_lower for code in [
+                        "429", "500", "502", "503", "504", "internal", "timed out", "timeout", "handshake", "connection", "unavailable", "resource_exhausted", "deadline"
                     ])
                 )
                 elapsed = time.monotonic() - start_monotonic
                 if is_transient and attempt < MAX_RETRIES:
-                    backoff = INITIAL_BACKOFF * (2 ** (attempt - 1))
-                    if elapsed + backoff >= TIME_BUDGET or elapsed >= INSUFFICIENT_BUDGET_THRESHOLD:
+                    backoff = 0.5 + random.uniform(0.1, 0.3)
+                    if elapsed + backoff + next_attempt_timeout_sec > TIME_BUDGET:
                         logger.warning(
-                            f"Aborting retries on attempt {attempt}: wall-clock budget reached ({elapsed:.1f}s elapsed, budget {TIME_BUDGET}s)."
+                            f"Aborting retries on attempt {attempt}: insufficient remaining budget "
+                            f"({elapsed:.1f}s elapsed, backoff {backoff:.1f}s + {next_attempt_timeout_sec:.0f}s attempt > {TIME_BUDGET:.0f}s budget)."
                         )
                         raise attempt_err
+                    is_failover_trigger = any(
+                        tok in err_lower for tok in ("503", "unavailable", "429", "resource_exhausted", "timeout", "timed out", "deadline")
+                    )
+                    if is_failover_trigger and active_model != FALLBACK_MODEL_NAME:
+                        logger.warning(f"Switching Phase 1 model from {active_model} to fallback {FALLBACK_MODEL_NAME} after transient upstream error.")
+                        active_model = FALLBACK_MODEL_NAME
                     logger.warning(f"Attempt {attempt} encountered transient upstream error ({err_msg}). Retrying in {backoff:.1f}s...")
                     time.sleep(backoff)
                 else:

@@ -470,6 +470,7 @@ document.addEventListener("DOMContentLoaded", () => {
         isLangAnalyzing = false;
         if (elements.langIntelLoading) elements.langIntelLoading.style.display = "none";
         if (elements.langIntelSection) elements.langIntelSection.style.display = "none";
+        updateLangStatusBadge("status-idle", "Ready");
       }
       checkStaleState();
     });
@@ -606,9 +607,6 @@ document.addEventListener("DOMContentLoaded", () => {
     // Set Loading State and clear any previous stale banner
     setLoadingState(true);
 
-    // Trigger Phase 2 language intelligence with identical message and channel context
-    executeLanguageIntelligence(message, state.selectedSource);
-
     // Abort previous in-flight request if any and track current request ID
     if (activeAbortController) {
       activeAbortController.abort();
@@ -616,12 +614,12 @@ document.addEventListener("DOMContentLoaded", () => {
     activeAbortController = new AbortController();
     const requestId = ++currentRequestId;
 
-    // Client-side safety timeout (75 seconds) to prevent indefinite loading
+    // Client-side safety timeout (105 seconds) to allow backend automatic retries without indefinite loading
     const timeoutId = setTimeout(() => {
       if (requestId === currentRequestId && state.isAnalyzing) {
         activeAbortController.abort();
       }
-    }, 75000);
+    }, 105000);
 
     try {
       const response = await fetch("/api/analyze", {
@@ -672,7 +670,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (networkErr.name === "AbortError") {
         showError(
           "Inference Timeout",
-          "The analysis request timed out (75s). The hosted Gemma 4 preview cluster may be experiencing high latency or congestion.",
+          "The analysis request timed out (105s). The hosted Gemma 4 preview cluster may be experiencing high latency or congestion.",
           "CLIENT_TIMEOUT",
           "Recovery: Click 'Retry Analysis' to send the request again, or wait a few moments."
         );
@@ -688,6 +686,10 @@ document.addEventListener("DOMContentLoaded", () => {
     } finally {
       if (requestId === currentRequestId) {
         setLoadingState(false);
+        const currentInput = elements.messageTextarea ? elements.messageTextarea.value.trim() : "";
+        if (currentInput === message) {
+          executeLanguageIntelligence(message, state.selectedSource);
+        }
       }
     }
   }
@@ -1043,7 +1045,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (elements.langIntelError) elements.langIntelError.style.display = "none";
       if (elements.langIntelContent) elements.langIntelContent.style.display = "none";
 
-      updateLangStatusBadge("status-idle", "Analyzing...");
+      updateLangStatusBadge("status-analyzing", "Analyzing...");
 
       if (elements.btnRetryLangIntel) {
         elements.btnRetryLangIntel.disabled = true;
@@ -1569,11 +1571,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  async function executeLanguageIntelligence(message, channel) {
+  async function executeLanguageIntelligence(message, channel, isAutoRetry = false) {
     // Prevent duplicate concurrent requests
     if (isLangAnalyzing) return;
     if (!message || !message.trim()) return;
 
+    let scheduledAutoRetry = false;
     isLangAnalyzing = true;
     lastLangAnalyzedMessage = message.trim();
     lastLangAnalyzedSource = channel;
@@ -1590,14 +1593,14 @@ document.addEventListener("DOMContentLoaded", () => {
     // Show loading state in Language Intelligence section
     setLangLoadingState(true);
 
-    // Client-side safety timeout (75 seconds)
+    // Client-side safety timeout (105 seconds)
     let timedOut = false;
     const timeoutId = setTimeout(() => {
       if (langRequestId === currentLangRequestId && isLangAnalyzing) {
         timedOut = true;
         activeLangAbortController.abort();
       }
-    }, 75000);
+    }, 105000);
 
     try {
       const response = await fetch("/api/language-intel", {
@@ -1688,6 +1691,22 @@ document.addEventListener("DOMContentLoaded", () => {
           details = result.details.trim();
         }
 
+        if (code === "UPSTREAM_ERROR" && !isAutoRetry) {
+          scheduledAutoRetry = true;
+          await new Promise(resolve => setTimeout(resolve, 3000));
+          if (langRequestId !== currentLangRequestId) {
+            scheduledAutoRetry = false;
+            return;
+          }
+          const currentInput = elements.messageTextarea ? elements.messageTextarea.value.trim() : "";
+          if (currentInput !== message.trim()) {
+            scheduledAutoRetry = false;
+            return;
+          }
+          isLangAnalyzing = false;
+          return executeLanguageIntelligence(message, channel, true);
+        }
+
         const canRetry = response.status !== 400 && response.status !== 422;
         activeLangError = { title, message: msg, code, details };
         showLanguageIntelError(title, msg, code, details, canRetry);
@@ -1740,7 +1759,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (timedOut) {
           activeLangError = {
             title: "Language Analysis Timeout",
-            message: "The language intelligence request timed out (75s). The hosted Gemma 4 preview cluster may be experiencing high latency or congestion.",
+            message: "The language intelligence request timed out (105s). The hosted Gemma 4 preview cluster may be experiencing high latency or congestion.",
             code: "CLIENT_TIMEOUT",
             details: "Recovery: Click 'Retry Language Analysis' to send the request again, or wait a few moments."
           };
@@ -1770,7 +1789,7 @@ document.addEventListener("DOMContentLoaded", () => {
         );
       }
     } finally {
-      if (langRequestId === currentLangRequestId) {
+      if (langRequestId === currentLangRequestId && !scheduledAutoRetry) {
         isLangAnalyzing = false;
         if (elements.langIntelLoading) {
           elements.langIntelLoading.style.display = "none";

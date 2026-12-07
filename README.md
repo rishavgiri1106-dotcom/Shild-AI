@@ -70,8 +70,8 @@ SHILD AI operates as a modular four-phase cognitive defense pipeline powered by 
 ### Multi-Phase Pipeline Workflow:
 1. **Phase 1 — Core Scam Analysis (`POST /api/analyze`):**  
    Evaluates the message against cybersecurity threat models to extract risk ratings, red flags, underlying psychological manipulation tactics (urgency, authority, scarcity, fear), and defensive action checklists.
-2. **Phase 2 — Multilingual Language Intelligence (`POST /api/language-intel`):**  
-   Runs in parallel with failure isolation. It detects the language/dialect, generates a faithful forensic English translation, verifies entity preservation, and explains dialectal threat phrasing.
+2. **Phase 2 — Multilingual Language Intelligence (`POST /api/language-intel`):**
+   Runs sequentially after Phase 1 completes with strict failure isolation to avoid concurrent API burst contention. It detects the language/dialect, generates a faithful forensic English translation, verifies entity preservation, and explains dialectal threat phrasing.
 3. **Cross-Layer Discrepancy Check:**  
    If Phase 1 assigns a "Low Risk" rating to an unfamiliar language message, but Phase 2 uncovers coercive phrasing or high-pressure dialect markers, SHILD AI flags a cross-layer discrepancy alert to prevent deceptive false-negative classifications.
 4. **Phase 3 — SHILD Smart Reporter (`POST /api/smart-report` & `POST /api/smart-report/pdf`):**  
@@ -238,9 +238,9 @@ http://127.0.0.1:5000
 
 SHILD AI enforces a multi-tier verification process:
 
-### 1. Automated Test Suites (413 Currently Runnable Tests)
-- **124 Python Backend Unit & API Tests (`unittest`):**  
-  Comprehensive coverage across entity extraction (`test_entity_validator.py`: 60 tests), language intelligence schemas and API error descriptors (`test_language_intel_api.py`: 36 tests), and Smart Reporter SHA-256 integrity, indicator defanging, regional allowlists, in-memory PDF generation, and endpoint validation (`test_smart_reporter.py`: 28 tests).
+### 1. Automated Test Suites (418 Currently Runnable Tests)
+- **129 Python Backend Unit & API Tests (`unittest`):**
+  Comprehensive coverage across entity extraction (`test_entity_validator.py`: 60 tests), language intelligence schemas, failover, and API error descriptors (`test_language_intel_api.py`: 41 tests), and Smart Reporter SHA-256 integrity, indicator defanging, regional allowlists, in-memory PDF generation, and endpoint validation (`test_smart_reporter.py`: 28 tests).
   ```bash
   python -m unittest test_entity_validator.py test_language_intel_api.py test_smart_reporter.py
   ```

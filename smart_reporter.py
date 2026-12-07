@@ -391,14 +391,14 @@ class _ForensicReportPDF(FPDF):
         self.is_unicode_capable = False
 
     def footer(self):
-        self.set_y(-14)
+        self.set_y(-11)
         if self.is_unicode_capable:
             self.set_font(self.report_font, size=7.5)
         else:
             self.set_font("helvetica", "I", 7.5)
         self.set_text_color(110, 120, 135)
         page_str = f"SHILD AI Evidence Dossier  |  Page {self.page_no()}/{{nb}}  |  Not an official filing"
-        self.cell(0, 8, page_str, align="C", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        self.cell(0, 7, page_str, align="C", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
 
 def _find_and_register_font(pdf: _ForensicReportPDF) -> bool:
@@ -468,16 +468,22 @@ def generate_smart_report_pdf(report: dict) -> PDFResult:
     and a metadata dictionary describing font capabilities and page counts.
     """
     pdf = _ForensicReportPDF(orientation="P", unit="mm", format="A4")
-    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.set_margins(12, 10, 12)
+    pdf.set_auto_page_break(auto=True, margin=13)
     pdf.alias_nb_pages()
 
     is_unicode = _find_and_register_font(pdf)
 
     pdf.add_page()
-    margin_w = 180  # Printable width (210 - 2*15)
+    left_x = 12
+    margin_w = 186  # Symmetric printable width (210 - 2*12)
 
     def txt(s: Optional[str]) -> str:
         return _safe_pdf_text(s, is_unicode)
+
+    def ensure_space(needed_mm: float) -> None:
+        if pdf.will_page_break(needed_mm):
+            pdf.add_page()
 
     font_reg = pdf.report_font
     font_bold = pdf.report_font_b
@@ -485,93 +491,94 @@ def generate_smart_report_pdf(report: dict) -> PDFResult:
     # =========================================================================
     # HEADER SECTION
     # =========================================================================
-    # Header bar
-    pdf.set_font(font_bold, size=18 if not is_unicode else 16)
+    pdf.set_font(font_bold, size=16 if not is_unicode else 15)
     pdf.set_text_color(15, 25, 45)  # Navy dark
-    pdf.cell(margin_w, 9, txt("SHILD AI — EVIDENCE DOSSIER"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.cell(margin_w, 7, txt("SHILD AI — EVIDENCE DOSSIER"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
-    pdf.set_font(font_reg, size=9)
+    pdf.set_font(font_reg, size=8.5)
     pdf.set_text_color(90, 100, 115)
-    pdf.cell(margin_w, 5, txt("Automated Cyber Scam Deconstruction & Evidentiary Organizer"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.cell(margin_w, 4.2, txt("Automated Cyber Scam Deconstruction & Evidentiary Organizer"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
     # Decorative separator line
     pdf.set_draw_color(61, 160, 210)
-    pdf.set_line_width(0.7)
-    pdf.line(15, pdf.get_y() + 2, 195, pdf.get_y() + 2)
-    pdf.set_y(pdf.get_y() + 4)
+    pdf.set_line_width(0.6)
+    pdf.line(left_x, pdf.get_y() + 1.5, left_x + margin_w, pdf.get_y() + 1.5)
+    pdf.set_y(pdf.get_y() + 3)
 
     # Disclaimer Callout Box
     pdf.set_fill_color(245, 247, 250)
     pdf.set_draw_color(210, 218, 228)
     pdf.set_line_width(0.3)
-    pdf.set_font(font_bold, size=8)
+    pdf.set_font(font_bold, size=7.5)
     pdf.set_text_color(180, 40, 40)
     disclaimer_text = txt(report.get("submission_disclaimer", SUBMISSION_DISCLAIMER))
-    pdf.multi_cell(margin_w, 4.5, disclaimer_text, border=1, fill=True, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-    pdf.ln(3)
+    pdf.multi_cell(margin_w, 3.8, disclaimer_text, border=1, fill=True, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.ln(2)
 
     # Unicode Fallback Notice Banner (if host OS lacks TrueType Unicode font)
     if not is_unicode:
         pdf.set_fill_color(254, 243, 199)
         pdf.set_draw_color(245, 158, 11)
         pdf.set_text_color(146, 64, 14)
-        pdf.set_font(font_reg, size=7.5)
+        pdf.set_font(font_reg, size=7.2)
         fallback_banner = (
             "NOTICE: Full Unicode/Devanagari glyph shaping is limited in this server environment. "
             "For native OS rendering and non-Latin scripts, use the browser 'Print / Save as PDF' option."
         )
-        pdf.multi_cell(margin_w, 4, fallback_banner, border=1, fill=True, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-        pdf.ln(3)
+        pdf.multi_cell(margin_w, 3.6, fallback_banner, border=1, fill=True, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        pdf.ln(2)
 
     # =========================================================================
     # SECTION 1: ORIGINAL EVIDENCE & VERIFICATION
     # =========================================================================
     ev = report.get("original_evidence", {})
 
-    pdf.set_font(font_bold, size=11)
+    ensure_space(22)
+    pdf.set_font(font_bold, size=10)
     pdf.set_text_color(17, 31, 53)
-    pdf.cell(margin_w, 7, txt("1. ORIGINAL EVIDENCE & CRYPTOGRAPHIC VERIFICATION"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.cell(margin_w, 5.8, txt("1. ORIGINAL EVIDENCE & CRYPTOGRAPHIC VERIFICATION"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
-    pdf.set_font(font_reg, size=8.5)
+    pdf.set_font(font_reg, size=8)
     pdf.set_text_color(70, 80, 95)
 
     sha256 = ev.get("sha256_fingerprint", "")
     ch = ev.get("channel", "Unknown")
     captured = ev.get("captured_at_utc", "")
 
-    pdf.cell(35, 5, txt("SHA-256 Fingerprint:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
-    pdf.set_font("courier", size=7.5)
-    pdf.cell(145, 5, sha256, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.cell(34, 4.2, txt("SHA-256 Fingerprint:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
+    pdf.set_font("courier", size=7.2)
+    pdf.cell(margin_w - 34, 4.2, sha256, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
-    pdf.set_font(font_reg, size=8.5)
-    pdf.cell(35, 5, txt("Delivery Channel:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
-    pdf.set_font(font_bold, size=8.5)
-    pdf.cell(50, 5, txt(ch), new_x=XPos.RIGHT, new_y=YPos.TOP)
-    pdf.set_font(font_reg, size=8.5)
-    pdf.cell(30, 5, txt("Captured At (UTC):"), new_x=XPos.RIGHT, new_y=YPos.TOP)
-    pdf.cell(65, 5, txt(captured), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-
-    pdf.ln(1)
+    pdf.set_font(font_reg, size=8)
+    pdf.cell(34, 4.2, txt("Delivery Channel:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
     pdf.set_font(font_bold, size=8)
+    pdf.cell(48, 4.2, txt(ch), new_x=XPos.RIGHT, new_y=YPos.TOP)
+    pdf.set_font(font_reg, size=8)
+    pdf.cell(30, 4.2, txt("Captured At (UTC):"), new_x=XPos.RIGHT, new_y=YPos.TOP)
+    pdf.cell(margin_w - 112, 4.2, txt(captured), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+
+    pdf.ln(0.5)
+    pdf.set_font(font_bold, size=7.8)
     pdf.set_text_color(60, 70, 85)
-    pdf.cell(margin_w, 4.5, txt("Verbatim Input Message (Strictly Unmodified):"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.cell(margin_w, 4, txt("Verbatim Input Message (Strictly Unmodified):"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
     pdf.set_fill_color(248, 250, 252)
     pdf.set_draw_color(226, 232, 240)
     pdf.set_text_color(20, 25, 35)
-    pdf.set_font(font_reg, size=8.5)
+    pdf.set_font(font_reg, size=8)
     orig_msg = txt(ev.get("original_message", ""))
-    pdf.multi_cell(margin_w, 4.8, orig_msg, border=1, fill=True, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-    pdf.ln(3)
+    pdf.multi_cell(margin_w, 3.8, orig_msg, border=1, fill=True, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.ln(2)
 
     # =========================================================================
-    # SECTION 2: EXTRACTED THREAT INDICATORS
+    # SECTION 2: EXTRACTED THREAT INDICATORS (COMPACT 2-COLUMN GRID)
     # =========================================================================
     indicators = report.get("extracted_indicators", {})
 
-    pdf.set_font(font_bold, size=11)
+    ensure_space(18)
+    pdf.set_font(font_bold, size=10)
     pdf.set_text_color(17, 31, 53)
-    pdf.cell(margin_w, 7, txt("2. EXTRACTED THREAT INDICATORS (DEFANGED)"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.cell(margin_w, 5.8, txt("2. EXTRACTED THREAT INDICATORS (DEFANGED)"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
     indicator_categories = [
         ("Defanged Web Addresses (URLs)", indicators.get("urls", [])),
@@ -582,35 +589,54 @@ def generate_smart_report_pdf(report: dict) -> PDFResult:
         ("Transaction & Reference IDs", indicators.get("transaction_ids", []))
     ]
 
-    has_any_indicator = False
-    pdf.set_font(font_reg, size=8.5)
-    for cat_title, items in indicator_categories:
-        if items:
-            has_any_indicator = True
-            pdf.set_font(font_bold, size=8.5)
-            pdf.set_text_color(50, 60, 75)
-            pdf.cell(margin_w, 5, txt(f"• {cat_title}:"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-            pdf.set_font(font_reg, size=8)
-            pdf.set_text_color(30, 40, 55)
-            for itm in items:
-                pdf.cell(10, 4.5, "", new_x=XPos.RIGHT, new_y=YPos.TOP)
-                pdf.cell(margin_w - 10, 4.5, txt(f"- {itm}"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    populated_cats = [(title, items) for title, items in indicator_categories if items]
+    if populated_cats:
+        col_gap = 4.0
+        col_w = (margin_w - col_gap) / 2.0
+        for idx in range(0, len(populated_cats), 2):
+            pair = populated_cats[idx:idx + 2]
+            # Estimate row height to avoid splitting a 2-column indicator pair across pages
+            max_lines = max(
+                1 + sum(max(1, (len(str(itm)) // 42) + 1) for itm in items)
+                for _, items in pair
+            )
+            ensure_space(min(60.0, max_lines * 4.0 + 3.0))
+            row_start_y = pdf.get_y()
+            row_end_y = row_start_y
 
-    if not has_any_indicator:
+            for col_idx, (cat_title, items) in enumerate(pair):
+                col_x = left_x + col_idx * (col_w + col_gap)
+                pdf.set_xy(col_x, row_start_y)
+                pdf.set_font(font_bold, size=7.8)
+                pdf.set_text_color(50, 60, 75)
+                pdf.multi_cell(col_w, 3.8, txt(f"• {cat_title}:"), new_x=XPos.LEFT, new_y=YPos.NEXT)
+
+                pdf.set_font(font_reg, size=7.5)
+                pdf.set_text_color(30, 40, 55)
+                for itm in items:
+                    pdf.set_x(col_x + 2)
+                    pdf.multi_cell(col_w - 2, 3.5, txt(f"- {itm}"), new_x=XPos.LEFT, new_y=YPos.NEXT)
+
+                if pdf.get_y() > row_end_y:
+                    row_end_y = pdf.get_y()
+
+            pdf.set_xy(left_x, row_end_y + 1.0)
+    else:
         pdf.set_font(font_reg, size=8)
         pdf.set_text_color(110, 120, 135)
-        pdf.cell(margin_w, 5, txt("No explicit structured indicators (URLs, phone numbers, codes, or amounts) were detected."), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        pdf.cell(margin_w, 4.5, txt("No explicit structured indicators (URLs, phone numbers, codes, or amounts) were detected."), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
-    pdf.ln(3)
+    pdf.ln(1.5)
 
     # =========================================================================
     # SECTION 3: AI FORENSIC ASSESSMENT
     # =========================================================================
     ai = report.get("ai_assessment", {})
 
-    pdf.set_font(font_bold, size=11)
+    ensure_space(22)
+    pdf.set_font(font_bold, size=10)
     pdf.set_text_color(17, 31, 53)
-    pdf.cell(margin_w, 7, txt("3. AI FORENSIC ASSESSMENT (GOOGLE GEMMA 4)"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.cell(margin_w, 5.8, txt("3. AI FORENSIC ASSESSMENT (GOOGLE GEMMA 4)"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
     # Risk Level Box
     risk = ai.get("risk_level", "Uncertain").upper()
@@ -627,112 +653,117 @@ def generate_smart_report_pdf(report: dict) -> PDFResult:
         pdf.set_fill_color(243, 244, 246)
         pdf.set_text_color(75, 85, 99)
 
-    pdf.set_font(font_bold, size=9)
-    pdf.cell(margin_w, 6, txt(f"  ASSESSED RISK LEVEL: {risk}"), fill=True, border=1, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-    pdf.ln(1)
+    pdf.set_font(font_bold, size=8.5)
+    pdf.cell(margin_w, 5.2, txt(f"  ASSESSED RISK LEVEL: {risk}"), fill=True, border=1, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.ln(0.8)
 
     # Executive Summary
-    pdf.set_font(font_bold, size=8.5)
+    pdf.set_font(font_bold, size=8)
     pdf.set_text_color(50, 60, 75)
-    pdf.cell(margin_w, 5, txt("Executive Threat Summary:"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-    pdf.set_font(font_reg, size=8)
+    pdf.cell(margin_w, 4.2, txt("Executive Threat Summary:"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.set_font(font_reg, size=7.8)
     pdf.set_text_color(30, 40, 55)
-    pdf.multi_cell(margin_w, 4.5, txt(ai.get("summary", "No summary provided.")), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-    pdf.ln(2)
+    pdf.multi_cell(margin_w, 3.8, txt(ai.get("summary", "No summary provided.")), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.ln(1)
 
     # Red Flags
     red_flags = ai.get("red_flags", [])
     if red_flags:
-        pdf.set_font(font_bold, size=8.5)
+        ensure_space(10)
+        pdf.set_font(font_bold, size=8)
         pdf.set_text_color(185, 28, 28)
-        pdf.cell(margin_w, 5, txt("Suspicious Red Flags & Urgency Cues:"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-        pdf.set_font(font_reg, size=8)
+        pdf.cell(margin_w, 4.2, txt("Suspicious Red Flags & Urgency Cues:"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        pdf.set_font(font_reg, size=7.8)
         pdf.set_text_color(40, 50, 65)
         for rf in red_flags:
-            pdf.cell(5, 4.2, txt("•"), new_x=XPos.RIGHT, new_y=YPos.TOP)
-            pdf.multi_cell(margin_w - 5, 4.2, txt(rf), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-        pdf.ln(1)
+            pdf.cell(4.5, 3.7, txt("•"), new_x=XPos.RIGHT, new_y=YPos.TOP)
+            pdf.multi_cell(margin_w - 4.5, 3.7, txt(rf), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        pdf.ln(0.8)
 
     # Manipulation Tactics
     tactics = ai.get("manipulation_tactics", [])
     if tactics:
-        pdf.set_font(font_bold, size=8.5)
+        ensure_space(10)
+        pdf.set_font(font_bold, size=8)
         pdf.set_text_color(124, 58, 237)
-        pdf.cell(margin_w, 5, txt("Psychological Manipulation Tactics:"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-        pdf.set_font(font_reg, size=8)
+        pdf.cell(margin_w, 4.2, txt("Psychological Manipulation Tactics:"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        pdf.set_font(font_reg, size=7.8)
         pdf.set_text_color(40, 50, 65)
         for tct in tactics:
-            pdf.cell(5, 4.2, txt("•"), new_x=XPos.RIGHT, new_y=YPos.TOP)
-            pdf.multi_cell(margin_w - 5, 4.2, txt(tct), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-        pdf.ln(1)
+            pdf.cell(4.5, 3.7, txt("•"), new_x=XPos.RIGHT, new_y=YPos.TOP)
+            pdf.multi_cell(margin_w - 4.5, 3.7, txt(tct), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        pdf.ln(0.8)
 
     # Recommended Defensive Actions
     actions = ai.get("recommended_actions", [])
     if actions:
-        pdf.set_font(font_bold, size=8.5)
+        ensure_space(10)
+        pdf.set_font(font_bold, size=8)
         pdf.set_text_color(5, 120, 85)
-        pdf.cell(margin_w, 5, txt("Recommended Defensive Safety Actions:"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-        pdf.set_font(font_reg, size=8)
+        pdf.cell(margin_w, 4.2, txt("Recommended Defensive Safety Actions:"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        pdf.set_font(font_reg, size=7.8)
         pdf.set_text_color(40, 50, 65)
         for act in actions:
-            pdf.cell(5, 4.2, txt("[ ]"), new_x=XPos.RIGHT, new_y=YPos.TOP)
-            pdf.multi_cell(margin_w - 5, 4.2, txt(act), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-        pdf.ln(1)
+            pdf.cell(5, 3.7, txt("[ ]"), new_x=XPos.RIGHT, new_y=YPos.TOP)
+            pdf.multi_cell(margin_w - 5, 3.7, txt(act), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        pdf.ln(0.8)
 
     # Language Intelligence
     if ai.get("language_intel_available"):
+        ensure_space(14)
         det_lang = ai.get("detected_language")
         translation = ai.get("english_translation")
-        pdf.set_font(font_bold, size=8.5)
+        pdf.set_font(font_bold, size=8)
         pdf.set_text_color(50, 60, 75)
-        pdf.cell(margin_w, 5, txt(f"Language Intelligence: Detected Language — {det_lang}"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        pdf.cell(margin_w, 4.2, txt(f"Language Intelligence: Detected Language — {det_lang}"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         if translation:
-            pdf.set_font(font_reg, size=8)
+            pdf.set_font(font_reg, size=7.8)
             pdf.set_text_color(40, 50, 65)
-            pdf.cell(margin_w, 4.5, txt("Faithful English Forensic Translation:"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+            pdf.cell(margin_w, 4, txt("Faithful English Forensic Translation:"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
             pdf.set_fill_color(248, 250, 252)
-            pdf.multi_cell(margin_w, 4.2, txt(translation), border=1, fill=True, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-            pdf.ln(1)
+            pdf.multi_cell(margin_w, 3.7, txt(translation), border=1, fill=True, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+            pdf.ln(0.8)
 
-    pdf.set_font(font_reg, size=7.5)
+    pdf.set_font(font_reg, size=7.2)
     pdf.set_text_color(120, 130, 145)
-    pdf.cell(margin_w, 4.5, txt(ai.get("classification_note", AI_CLASSIFICATION_NOTE)), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-    pdf.ln(3)
+    pdf.cell(margin_w, 3.8, txt(ai.get("classification_note", AI_CLASSIFICATION_NOTE)), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.ln(1.8)
 
     # =========================================================================
     # SECTION 4: USER CONTEXT (VOLUNTARY & UNVERIFIED)
     # =========================================================================
     uc = report.get("user_context", {})
 
-    pdf.set_font(font_bold, size=11)
+    ensure_space(22)
+    pdf.set_font(font_bold, size=10)
     pdf.set_text_color(17, 31, 53)
-    pdf.cell(margin_w, 7, txt("4. VOLUNTARY USER CONTEXT (UNVERIFIED)"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.cell(margin_w, 5.8, txt("4. VOLUNTARY USER CONTEXT (UNVERIFIED)"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
-    pdf.set_font(font_reg, size=8)
+    pdf.set_font(font_reg, size=7.5)
     pdf.set_text_color(100, 110, 125)
-    pdf.cell(margin_w, 4, txt(uc.get("source_note", USER_CONTEXT_SOURCE_NOTE)), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-    pdf.ln(1)
+    pdf.cell(margin_w, 3.6, txt(uc.get("source_note", USER_CONTEXT_SOURCE_NOTE)), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.ln(0.5)
 
-    pdf.set_font(font_bold, size=8.5)
-    pdf.set_text_color(50, 60, 75)
     loss = uc.get("financial_loss_reported") or "None reported"
     dt_str = uc.get("incident_datetime") or "Not specified"
     notes = uc.get("additional_notes") or "None provided."
 
-    pdf.cell(50, 5, txt("Financial Loss Reported:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
-    pdf.set_font(font_reg, size=8.5)
-    pdf.cell(margin_w - 50, 5, txt(loss), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-
-    pdf.set_font(font_bold, size=8.5)
-    pdf.cell(50, 5, txt("Incident Date / Time:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
-    pdf.set_font(font_reg, size=8.5)
-    pdf.cell(margin_w - 50, 5, txt(dt_str), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-
-    pdf.set_font(font_bold, size=8.5)
-    pdf.cell(margin_w, 5, txt("Additional User Notes:"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.set_font(font_bold, size=8)
+    pdf.set_text_color(50, 60, 75)
+    pdf.cell(44, 4.2, txt("Financial Loss Reported:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
     pdf.set_font(font_reg, size=8)
-    pdf.multi_cell(margin_w, 4.2, txt(notes), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-    pdf.ln(3)
+    pdf.cell(48, 4.2, txt(loss), new_x=XPos.RIGHT, new_y=YPos.TOP)
+
+    pdf.set_font(font_bold, size=8)
+    pdf.cell(36, 4.2, txt("Incident Date / Time:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
+    pdf.set_font(font_reg, size=8)
+    pdf.cell(margin_w - 128, 4.2, txt(dt_str), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+
+    pdf.set_font(font_bold, size=8)
+    pdf.cell(margin_w, 4.2, txt("Additional User Notes:"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.set_font(font_reg, size=7.8)
+    pdf.multi_cell(margin_w, 3.7, txt(notes), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.ln(1.8)
 
     # =========================================================================
     # SECTION 5: VERIFIED REPORTING GUIDANCE
@@ -740,11 +771,13 @@ def generate_smart_report_pdf(report: dict) -> PDFResult:
     guidance = report.get("reporting_guidance", [])
     region = report.get("region", "IN")
 
-    pdf.set_font(font_bold, size=11)
+    ensure_space(24)
+    pdf.set_font(font_bold, size=10)
     pdf.set_text_color(17, 31, 53)
-    pdf.cell(margin_w, 7, txt(f"5. VERIFIED REPORTING GUIDANCE (REGION: {region})"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.cell(margin_w, 5.8, txt(f"5. VERIFIED REPORTING GUIDANCE (REGION: {region})"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
     for g in guidance:
+        ensure_space(18)
         auth = g.get("authority", "Official Authority")
         portal = g.get("portal_url")
         helpline = g.get("helpline")
@@ -753,37 +786,37 @@ def generate_smart_report_pdf(report: dict) -> PDFResult:
 
         pdf.set_fill_color(248, 250, 252)
         pdf.set_draw_color(203, 213, 225)
-        pdf.set_font(font_bold, size=9)
+        pdf.set_font(font_bold, size=8.5)
         pdf.set_text_color(30, 58, 138)  # Deep blue
         header_line = f"• {auth}"
         if helpline:
             header_line += f"  (Helpline: {helpline})"
-        pdf.cell(margin_w, 5.5, txt(header_line), fill=True, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        pdf.cell(margin_w, 4.8, txt(header_line), fill=True, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
-        pdf.set_font(font_reg, size=8)
+        pdf.set_font(font_reg, size=7.8)
         pdf.set_text_color(50, 60, 75)
         if portal:
-            pdf.cell(10, 4.2, "", new_x=XPos.RIGHT, new_y=YPos.TOP)
-            pdf.set_font(font_bold, size=8)
-            pdf.cell(20, 4.2, txt("Portal:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
-            pdf.set_font(font_reg, size=8)
-            pdf.cell(margin_w - 30, 4.2, txt(portal), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+            pdf.cell(6, 3.7, "", new_x=XPos.RIGHT, new_y=YPos.TOP)
+            pdf.set_font(font_bold, size=7.8)
+            pdf.cell(18, 3.7, txt("Portal:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
+            pdf.set_font(font_reg, size=7.8)
+            pdf.multi_cell(margin_w - 24, 3.7, txt(portal), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
         if rec_for:
-            pdf.cell(10, 4.2, "", new_x=XPos.RIGHT, new_y=YPos.TOP)
-            pdf.set_font(font_bold, size=8)
-            pdf.cell(20, 4.2, txt("Purpose:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
-            pdf.set_font(font_reg, size=8)
-            pdf.cell(margin_w - 30, 4.2, txt(rec_for), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+            pdf.cell(6, 3.7, "", new_x=XPos.RIGHT, new_y=YPos.TOP)
+            pdf.set_font(font_bold, size=7.8)
+            pdf.cell(18, 3.7, txt("Purpose:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
+            pdf.set_font(font_reg, size=7.8)
+            pdf.multi_cell(margin_w - 24, 3.7, txt(rec_for), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
         if steps:
-            pdf.cell(10, 4.2, "", new_x=XPos.RIGHT, new_y=YPos.TOP)
-            pdf.set_font(font_bold, size=8)
-            pdf.cell(20, 4.2, txt("Action:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
-            pdf.set_font(font_reg, size=8)
-            pdf.multi_cell(margin_w - 30, 4.2, txt(steps), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+            pdf.cell(6, 3.7, "", new_x=XPos.RIGHT, new_y=YPos.TOP)
+            pdf.set_font(font_bold, size=7.8)
+            pdf.cell(18, 3.7, txt("Action:"), new_x=XPos.RIGHT, new_y=YPos.TOP)
+            pdf.set_font(font_reg, size=7.8)
+            pdf.multi_cell(margin_w - 24, 3.7, txt(steps), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
-        pdf.ln(2)
+        pdf.ln(1.2)
 
     # In-memory byte extraction via io.BytesIO
     buf = io.BytesIO()
