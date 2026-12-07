@@ -1407,6 +1407,19 @@ document.addEventListener("DOMContentLoaded", () => {
         const channelLabel = (result.channel || state.selectedSource || "RAW").toUpperCase();
         elements.langOriginalChannel.textContent = `${channelLabel} EVIDENCE`;
       }
+      const isRtlOriginal = Boolean(
+        result.is_rtl ||
+        result.text_direction === "rtl" ||
+        /[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(originalText)
+      );
+      if (elements.langOriginalText) {
+        elements.langOriginalText.dir = isRtlOriginal ? "rtl" : "ltr";
+        elements.langOriginalText.classList.toggle("rtl-text", isRtlOriginal);
+      }
+      if (elements.langTranslatedText) {
+        elements.langTranslatedText.dir = "ltr";
+        elements.langTranslatedText.classList.remove("rtl-text");
+      }
       renderOriginalMessageWithHighlights(
         elements.langOriginalText,
         originalText,
@@ -1426,6 +1439,19 @@ document.addEventListener("DOMContentLoaded", () => {
       if (elements.langOriginalChannel) {
         const channelLabel = (result.channel || state.selectedSource || "RAW").toUpperCase();
         elements.langOriginalChannel.textContent = `${channelLabel} EVIDENCE`;
+      }
+      const isRtlOriginal = Boolean(
+        result.is_rtl ||
+        result.text_direction === "rtl" ||
+        /[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(originalText)
+      );
+      if (elements.langOriginalText) {
+        elements.langOriginalText.dir = isRtlOriginal ? "rtl" : "ltr";
+        elements.langOriginalText.classList.toggle("rtl-text", isRtlOriginal);
+      }
+      if (elements.langTranslatedText) {
+        elements.langTranslatedText.dir = "ltr";
+        elements.langTranslatedText.classList.remove("rtl-text");
       }
       renderOriginalMessageWithHighlights(
         elements.langOriginalText,
@@ -1457,10 +1483,10 @@ document.addEventListener("DOMContentLoaded", () => {
               <line x1="12" y1="8" x2="12" y2="12"></line>
               <line x1="12" y1="16" x2="12.01" y2="16"></line>
             </svg>
-            <span>Translation is currently unavailable for ${escapeHtml(detectedLang)}. SHILD AI currently supports English, Hindi, Spanish, and Hinglish.</span>
+            <span>Translation is unavailable for ${escapeHtml(detectedLang)}. Rely strictly on the raw original evidence on the left.</span>
           `;
           elements.langTranslationBanner.style.display = "flex";
-          elements.langTranslatedText.textContent = "Automated translation is currently unavailable for this language. Rely strictly on the raw original evidence on the left.";
+          elements.langTranslatedText.textContent = "Automated translation is unavailable because the source language could not be reliably identified or translated. Rely strictly on the raw original evidence on the left.";
         } else if (status === "translation_failed" || !result.translated_text) {
           elements.langTranslationTypeBadge.textContent = "TRANSLATION FAILED";
           elements.langTranslationBanner.className = "lang-translation-banner banner-uncertain";
@@ -1513,6 +1539,10 @@ document.addEventListener("DOMContentLoaded", () => {
             origRow.appendChild(origTag);
             const origTextSpan = document.createElement("span");
             origTextSpan.className = "lang-phrase-original-text";
+            if (/[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(phrase.original_phrase || "")) {
+              origTextSpan.dir = "rtl";
+              origTextSpan.classList.add("rtl-text");
+            }
             origTextSpan.textContent = phrase.original_phrase || "--";
             origRow.appendChild(origTextSpan);
             item.appendChild(origRow);
@@ -1571,12 +1601,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  async function executeLanguageIntelligence(message, channel, isAutoRetry = false) {
+  async function executeLanguageIntelligence(message, channel) {
     // Prevent duplicate concurrent requests
     if (isLangAnalyzing) return;
     if (!message || !message.trim()) return;
 
-    let scheduledAutoRetry = false;
     isLangAnalyzing = true;
     lastLangAnalyzedMessage = message.trim();
     lastLangAnalyzedSource = channel;
@@ -1691,22 +1720,6 @@ document.addEventListener("DOMContentLoaded", () => {
           details = result.details.trim();
         }
 
-        if (code === "UPSTREAM_ERROR" && !isAutoRetry) {
-          scheduledAutoRetry = true;
-          await new Promise(resolve => setTimeout(resolve, 3000));
-          if (langRequestId !== currentLangRequestId) {
-            scheduledAutoRetry = false;
-            return;
-          }
-          const currentInput = elements.messageTextarea ? elements.messageTextarea.value.trim() : "";
-          if (currentInput !== message.trim()) {
-            scheduledAutoRetry = false;
-            return;
-          }
-          isLangAnalyzing = false;
-          return executeLanguageIntelligence(message, channel, true);
-        }
-
         const canRetry = response.status !== 400 && response.status !== 422;
         activeLangError = { title, message: msg, code, details };
         showLanguageIntelError(title, msg, code, details, canRetry);
@@ -1789,7 +1802,7 @@ document.addEventListener("DOMContentLoaded", () => {
         );
       }
     } finally {
-      if (langRequestId === currentLangRequestId && !scheduledAutoRetry) {
+      if (langRequestId === currentLangRequestId) {
         isLangAnalyzing = false;
         if (elements.langIntelLoading) {
           elements.langIntelLoading.style.display = "none";

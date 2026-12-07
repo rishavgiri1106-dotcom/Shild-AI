@@ -30,7 +30,11 @@ from language_intel_schemas import (
     SupportedChannel,
     SafeErrorInfo
 )
-from language_intel_service import run_language_intelligence
+from language_intel_service import (
+    run_language_intelligence,
+    classify_genai_error,
+    build_distinct_model_sequence,
+)
 
 # Smart Incident Reporter & PDF generation (Phase 3)
 from smart_reporter import build_smart_report, generate_smart_report_pdf
@@ -57,7 +61,8 @@ app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 
 # Security & Model Configuration
 GEMMA_MODEL_ID = os.getenv("GEMMA_MODEL", "gemma-4-26b-a4b-it")
-FALLBACK_MODEL_NAME = os.getenv("SHILD_FALLBACK_MODEL", "gemini-flash-latest")
+FALLBACK_MODEL_NAME = os.getenv("SHILD_FALLBACK_MODEL", "gemini-3.5-flash-lite")
+SECONDARY_FALLBACK_MODEL_NAME = os.getenv("SHILD_SECONDARY_FALLBACK_MODEL", "gemini-flash-latest")
 MAX_MESSAGE_LENGTH = 10000  # Prevent payload abuse
 ALLOWED_SOURCES = {"SMS", "WhatsApp", "Email", "Other"}
 
@@ -359,11 +364,14 @@ def analyze_message():
         )
 
         # Bounded application-level retry loop with strict wall-clock time budget
-        MAX_RETRIES = 3
+        model_sequence = build_distinct_model_sequence(
+            GEMMA_MODEL_ID, FALLBACK_MODEL_NAME, SECONDARY_FALLBACK_MODEL_NAME
+        )
+        MAX_RETRIES = len(model_sequence)
         TIME_BUDGET = 80.0  # seconds (allows automatic failover retries within 105s client timeout)
         next_attempt_timeout_sec = 25.0
         start_monotonic = time.monotonic()
-        active_model = GEMMA_MODEL_ID
+        active_model = model_sequence[0]
         response = None
         last_error = None
 
@@ -404,34 +412,41 @@ def analyze_message():
                                 f"({elapsed:.1f}s elapsed, backoff {backoff:.1f}s + {next_attempt_timeout_sec:.0f}s attempt > {TIME_BUDGET:.0f}s budget)."
                             )
                             break
+                        active_model = model_sequence[attempt]
                         time.sleep(backoff)
             except Exception as attempt_err:
                 last_error = attempt_err
+                err_info = classify_genai_error(attempt_err)
                 err_msg = str(attempt_err)
-                err_lower = err_msg.lower()
-                is_transient = (
-                    isinstance(attempt_err, ServerError)
-                    or any(code in err_lower for code in [
-                        "429", "500", "502", "503", "504", "internal", "timed out", "timeout", "handshake", "connection", "unavailable", "resource_exhausted", "deadline"
-                    ])
-                )
                 elapsed = time.monotonic() - start_monotonic
-                if is_transient and attempt < MAX_RETRIES:
-                    backoff = 0.5 + random.uniform(0.1, 0.3)
+                if err_info["is_transient"] and attempt < MAX_RETRIES:
+                    if err_info["is_model_not_found"] or err_info["is_model_restricted"]:
+                        backoff = 0.0
+                    elif err_info["is_rate_limit"]:
+                        prov_delay = err_info["retry_delay_sec"]
+                        if err_info["quota_scope"] != "daily" and prov_delay is not None and 0 < prov_delay <= 5.0:
+                            backoff = prov_delay
+                        else:
+                            backoff = 0.0
+                    else:
+                        backoff = 0.5 + random.uniform(0.1, 0.3)
+
                     if elapsed + backoff + next_attempt_timeout_sec > TIME_BUDGET:
                         logger.warning(
                             f"Aborting retries on attempt {attempt}: insufficient remaining budget "
                             f"({elapsed:.1f}s elapsed, backoff {backoff:.1f}s + {next_attempt_timeout_sec:.0f}s attempt > {TIME_BUDGET:.0f}s budget)."
                         )
                         raise attempt_err
-                    is_failover_trigger = any(
-                        tok in err_lower for tok in ("503", "unavailable", "429", "resource_exhausted", "timeout", "timed out", "deadline")
+
+                    next_model = model_sequence[attempt]
+                    logger.warning(
+                        f"Switching Phase 1 model from {active_model} to {next_model} "
+                        f"after {'429/' + err_info['quota_scope'] if err_info['is_rate_limit'] else type(attempt_err).__name__}."
                     )
-                    if is_failover_trigger and active_model != FALLBACK_MODEL_NAME:
-                        logger.warning(f"Switching Phase 1 model from {active_model} to fallback {FALLBACK_MODEL_NAME} after transient upstream error.")
-                        active_model = FALLBACK_MODEL_NAME
+                    active_model = next_model
                     logger.warning(f"Attempt {attempt} encountered transient upstream error ({err_msg}). Retrying in {backoff:.1f}s...")
-                    time.sleep(backoff)
+                    if backoff > 0:
+                        time.sleep(backoff)
                 else:
                     raise attempt_err
 
@@ -457,23 +472,24 @@ def analyze_message():
         else:
             risk_level = "Medium"
 
-        # Update verified status cache since live inference just succeeded
-        _model_verification_cache["timestamp"] = time.time()
-        _model_verification_cache["result"] = {
-            "available": True,
-            "model_id": GEMMA_MODEL_ID,
-            "display_name": GEMMA_MODEL_ID,
-            "description": "Google Gemma 4 hosted open-weights model",
-            "supported_actions": ["generateContent"],
-            "error": None
-        }
+        # Update verified status cache only when the primary Gemma 4 model succeeded
+        if active_model == GEMMA_MODEL_ID:
+            _model_verification_cache["timestamp"] = time.time()
+            _model_verification_cache["result"] = {
+                "available": True,
+                "model_id": GEMMA_MODEL_ID,
+                "display_name": GEMMA_MODEL_ID,
+                "description": "Google Gemma 4 hosted open-weights model",
+                "supported_actions": ["generateContent"],
+                "error": None
+            }
 
         duration = time.time() - start_time
-        logger.info(f"Analysis completed in {duration:.2f}s | Source: {source} | Risk: {risk_level} | Model: {GEMMA_MODEL_ID}")
+        logger.info(f"Analysis completed in {duration:.2f}s | Source: {source} | Risk: {risk_level} | Model: {active_model}")
 
         return jsonify({
             "status": "success",
-            "model": GEMMA_MODEL_ID,
+            "model": active_model,
             "source": source,
             "duration_seconds": round(duration, 2),
             "analysis": {
@@ -489,35 +505,11 @@ def analyze_message():
         duration = time.time() - start_time
         err_type = type(e).__name__
         err_msg = str(e)
+        err_info = classify_genai_error(e)
         logger.error(f"Inference error ({err_type}) after {duration:.2f}s: {err_msg}")
 
         # Distinguish error types clearly for the user
-        if "500" in err_msg or "INTERNAL" in err_msg.upper() or "Internal error" in err_msg:
-            return jsonify({
-                "error": "Upstream AI Engine Busy",
-                "code": "UPSTREAM_TEMPORARY_ERROR",
-                "model": GEMMA_MODEL_ID,
-                "message": (
-                    "Google Gemma 4's hosted preview cluster returned a temporary internal error (500 INTERNAL). "
-                    "Automatic retries were exhausted. The model is temporarily under heavy load; please wait a moment and try again."
-                ),
-                "details": "Transient 500 INTERNAL returned by Google AI Studio endpoint for gemma-4-26b-a4b-it."
-            }), 503
-
-        elif "404" in err_msg or "not found" in err_msg.lower():
-            return jsonify({
-                "error": "Model Unavailable",
-                "code": "MODEL_NOT_FOUND",
-                "model": GEMMA_MODEL_ID,
-                "message": (
-                    f"The requested Gemma 4 model '{GEMMA_MODEL_ID}' was not found or is not accessible with your API key. "
-                    "Ensure your API key has preview access to Gemma 4 in Google AI Studio. "
-                    "Per hackathon requirements, SHILD AI refuses to silently fall back to a Gemini model."
-                ),
-                "details": err_msg
-            }), 404
-
-        elif "401" in err_msg or "API_KEY_INVALID" in err_msg or "unauthorized" in err_msg.lower():
+        if err_info["is_invalid_credentials"]:
             return jsonify({
                 "error": "Authentication Failed",
                 "code": "INVALID_API_KEY",
@@ -525,21 +517,76 @@ def analyze_message():
                 "details": err_msg
             }), 401
 
-        elif "429" in err_msg or "quota" in err_msg.lower() or "rate" in err_msg.lower():
+        elif err_info["is_access_restricted"]:
+            return jsonify({
+                "error": "API Access Restricted",
+                "code": "API_ACCESS_RESTRICTED",
+                "message": "API access is restricted for this project or API key. Check Google AI Studio permissions and enabled APIs.",
+                "details": err_msg
+            }), 403
+
+        elif err_info["is_model_restricted"]:
+            return jsonify({
+                "error": "Model Access Denied",
+                "code": "MODEL_ACCESS_DENIED",
+                "message": "Access to the configured AI models was denied by upstream permissions.",
+                "details": err_msg
+            }), 403
+
+        elif err_info["is_endpoint_not_found"]:
+            return jsonify({
+                "error": "Endpoint Not Found",
+                "code": "ENDPOINT_NOT_FOUND",
+                "message": "The requested upstream API endpoint or resource was not found.",
+                "details": err_msg
+            }), 404
+
+        elif err_info["is_model_not_found"]:
+            return jsonify({
+                "error": "Model Unavailable",
+                "code": "MODEL_NOT_FOUND",
+                "model": GEMMA_MODEL_ID,
+                "message": (
+                    "The requested model was not found or is not accessible with your API key. "
+                    "Ensure your API key has access in Google AI Studio."
+                ),
+                "details": err_msg
+            }), 404
+
+        elif err_info["is_rate_limit"]:
+            if err_info["quota_scope"] == "daily":
+                return jsonify({
+                    "error": "Daily Quota Exhausted",
+                    "code": "DAILY_QUOTA_EXHAUSTED",
+                    "message": "Daily Google GenAI API quota has been exhausted across available models. Please try again after quota reset.",
+                    "details": err_msg
+                }), 429
             return jsonify({
                 "error": "Rate Limit Exceeded",
                 "code": "RATE_LIMIT",
-                "message": "Google GenAI API rate limit reached. Please wait a few seconds and try again.",
+                "message": "Google GenAI API rate limit reached across available models. Please wait a few seconds and try again.",
                 "details": err_msg
             }), 429
 
-        elif "timeout" in err_msg.lower() or "deadline" in err_msg.lower():
+        elif err_info["is_timeout"]:
             return jsonify({
                 "error": "Inference Timeout",
                 "code": "REQUEST_TIMEOUT",
-                "message": "The analysis request timed out while contacting Gemma 4. Please try again.",
+                "message": "The analysis request timed out while contacting upstream AI models. Please try again.",
                 "details": err_msg
             }), 504
+
+        elif "500" in err_msg or "503" in err_msg or "INTERNAL" in err_msg.upper() or "UNAVAILABLE" in err_msg.upper() or "Internal error" in err_msg:
+            return jsonify({
+                "error": "Upstream AI Engine Busy",
+                "code": "UPSTREAM_TEMPORARY_ERROR",
+                "model": GEMMA_MODEL_ID,
+                "message": (
+                    "Google AI Studio's hosted models returned a temporary upstream error (500/503). "
+                    "Automatic retries were exhausted across available models; please wait a moment and try again."
+                ),
+                "details": err_msg
+            }), 503
 
         elif "ConnectError" in err_type or "nodename nor servname" in err_msg or "Network" in err_type:
             return jsonify({

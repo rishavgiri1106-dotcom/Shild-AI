@@ -2227,6 +2227,15 @@ body {
   font-family: var(--font-mono);
 }
 
+.lang-message-box.rtl-text,
+.lang-message-box[dir="rtl"],
+.lang-phrase-original-text.rtl-text,
+.lang-phrase-original-text[dir="rtl"] {
+  direction: rtl;
+  text-align: right;
+  unicode-bidi: plaintext;
+}
+
 /* Suspicious Phrases / Threat Phrasing Card */
 .lang-phrases-card {
   background: rgba(8, 14, 27, 0.55);

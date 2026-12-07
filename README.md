@@ -93,7 +93,7 @@ SHILD AI operates as a modular four-phase cognitive defense pipeline powered by 
   - **Recommended Actions:** Concrete next steps (e.g., verifying through official channels, forwarding to carrier shortcode `7726`, reporting to IC3).
 
 ### 2. Phase 2 — Multilingual Threat Intelligence
-- **Dialect & Slang Threat Mapping:** Identifies regional idioms, slang, and dialect markers across English, Hindi, Hinglish, Spanish, and mixed-language messages.
+- **Broad Multilingual Detection & Dialect Mapping:** Uses model-driven language detection across English, Hindi, Spanish, Hinglish, German, French, Arabic (with RTL rendering support), Portuguese, Japanese, Chinese, Russian, mixed/code-switched text, and other languages supported by the configured AI model. Reports uncertainty honestly when input is ambiguous or unintelligible.
 - **Faithful English Translation:** Produces a side-by-side English translation that preserves the original coercive tone and conversational nuance.
 - **Cross-Lingual Threat Phrasing:** Isolates high-risk phrases, provides English equivalents, and explains the deceptive psychology behind each phrase.
 - **Native English Optimization:** When input is identified as native English, redundant translation cards are omitted cleanly to present a streamlined single-column forensic breakdown.
@@ -238,9 +238,9 @@ http://127.0.0.1:5000
 
 SHILD AI enforces a multi-tier verification process:
 
-### 1. Automated Test Suites (418 Currently Runnable Tests)
-- **129 Python Backend Unit & API Tests (`unittest`):**
-  Comprehensive coverage across entity extraction (`test_entity_validator.py`: 60 tests), language intelligence schemas, failover, and API error descriptors (`test_language_intel_api.py`: 41 tests), and Smart Reporter SHA-256 integrity, indicator defanging, regional allowlists, in-memory PDF generation, and endpoint validation (`test_smart_reporter.py`: 28 tests).
+### 1. Automated Test Suites (437 Currently Runnable Tests)
+- **148 Python Backend Unit & API Tests (`unittest`):**
+  Comprehensive coverage across entity extraction (`test_entity_validator.py`: 60 tests), language intelligence schemas, failover, and API error descriptors (`test_language_intel_api.py`: 60 tests), and Smart Reporter SHA-256 integrity, indicator defanging, regional allowlists, in-memory PDF generation, and endpoint validation (`test_smart_reporter.py`: 28 tests).
   ```bash
   python -m unittest test_entity_validator.py test_language_intel_api.py test_smart_reporter.py
   ```
@@ -295,6 +295,7 @@ As an early-stage hackathon prototype, SHILD AI operates under explicit technica
 - **Inference Latency:** Deep semantic reasoning on the hosted Gemma 4 preview cluster (`gemma-4-26b-a4b-it`) entails round-trip latency (typically 20–45s). Frontends implement bounded timeouts and clear progress indicators to manage this lifecycle.
 - **Rate-Limit & Concurrency Constraints:** API calls are subject to Google AI Studio rate limits and quota caps on hosted preview models.
 - **Conservative Entity Boundaries:** Unformatted numeric sequences (such as standalone 10-digit integers without phone labels or dashes) are intentionally ignored by regex extractors to avoid false positives on transaction counts, database IDs, or timestamps.
+- **Multilingual Coverage Boundaries:** Translation quality and coverage depend on the active Google AI Studio model; genuinely unintelligible or unsupported inputs return an explicit `uncertain_detection` or `unsupported_language` status rather than fabricated translations.
 
 ---
 

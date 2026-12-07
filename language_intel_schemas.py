@@ -162,13 +162,25 @@ class LanguageIntelResponse(BaseModel):
         default=SupportedChannel.OTHER,
         description="Communication channel context of the message"
     )
-    detected_language: DetectedLanguage = Field(
-        default=DetectedLanguage.UNKNOWN,
-        description="Primary detected natural language or dialect classification"
+    detected_language: str = Field(
+        default=DetectedLanguage.UNKNOWN.value,
+        description="Primary detected natural language or dialect classification (model-driven)"
     )
     language_code: Optional[str] = Field(
         default=None,
-        description="BCP-47 or ISO 639-1 language code (e.g. 'en', 'hi', 'es', 'hi-Latn')"
+        description="BCP-47 or ISO 639-1 language code (e.g. 'en', 'hi', 'es', 'de', 'fr', 'ar', 'pt', 'ja', 'zh', 'ru', 'hi-Latn')"
+    )
+    is_mixed_or_code_switched: Optional[bool] = Field(
+        default=None,
+        description="True when the message mixes multiple languages or scripts (code-switching)"
+    )
+    is_rtl: bool = Field(
+        default=False,
+        description="True when the original message is primarily right-to-left script (e.g. Arabic, Hebrew, Urdu)"
+    )
+    text_direction: str = Field(
+        default="ltr",
+        description="Text rendering direction for the original message ('rtl' or 'ltr')"
     )
     confidence: LanguageConfidence = Field(
         default=LanguageConfidence.NONE,
